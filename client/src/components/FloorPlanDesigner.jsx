@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { Stage, Layer, Rect } from 'react-konva';
+import { Stage, Layer, Rect, Text } from 'react-konva';
+import './FloorPlanDesigner.css';
 
 const FloorPlanDesigner = () => {
   const [gridWidth, setGridWidth] = useState(10);
   const [gridHeight, setGridHeight] = useState(10);
   const [grid, setGrid] = useState(Array(gridHeight).fill().map(() => Array(gridWidth).fill(0)));
-  const [tool, setTool] = useState('wall'); // 'wall' or 'exit'
+  const [tool, setTool] = useState('wall'); // 'wall', 'exit', or 'led'
   const [isDrawing, setIsDrawing] = useState(false);
+  const [nextLedLabel, setNextLedLabel] = useState(5000);
+  const [ledCount, setLedCount] = useState(0);
   
   const CELL_SIZE = 30;
   const GRID_WIDTH = grid[0].length * CELL_SIZE;
@@ -28,15 +31,36 @@ const FloorPlanDesigner = () => {
 
   const handleCellChange = (row, col) => {
     const newGrid = grid.map((r, i) => [...r]); // Create deep copy
+    
     if (tool === 'wall') {
       newGrid[row][col] = newGrid[row][col] === 1 ? 0 : 1;
     } else if (tool === 'exit') {
       newGrid[row][col] = newGrid[row][col] === 2 ? 0 : 2;
+    } else if (tool === 'led') {
+      // Only allow LED placement if we haven't placed 4 already
+      if (ledCount < 4) {
+        // If cell already has an LED, remove it
+        if (typeof newGrid[row][col] === 'object' && newGrid[row][col].type === 3) {
+          newGrid[row][col] = 0;
+          setNextLedLabel(nextLedLabel - 1);
+          setLedCount(prevCount => prevCount - 1);
+        } else {
+          // Place a new LED
+          newGrid[row][col] = { type: 3, label: nextLedLabel };
+          setNextLedLabel(nextLedLabel + 1);
+          setLedCount(prevCount => prevCount + 1);
+        }
+      }
     }
+    
     setGrid(newGrid);
   };
   
   const getCellColor = (value) => {
+    if (typeof value === 'object' && value.type === 3) {
+      return 'blue'; // LED color
+    }
+    
     switch (value) {
       case 1: return 'black'; // wall
       case 2: return 'green'; // exit
@@ -65,6 +89,11 @@ const FloorPlanDesigner = () => {
     const y = Math.floor(pointerPos.y / CELL_SIZE);
     
     if (x >= 0 && x < grid[0].length && y >= 0 && y < grid.length) {
+      if (tool === 'led') {
+        // For LEDs, we handle in mouseDown only to control the count precisely
+        return;
+      }
+      
       // Don't modify if already changed to prevent unnecessary re-renders
       if ((tool === 'wall' && grid[y][x] !== 1) || (tool === 'exit' && grid[y][x] !== 2)) {
         const newGrid = grid.map((r, i) => [...r]);
@@ -79,7 +108,17 @@ const FloorPlanDesigner = () => {
   };
   
   const exportFloorPlan = () => {
-    const floorPlan = JSON.stringify(grid);
+    // Convert grid with objects to a simpler format for export
+    const exportGrid = grid.map(row => 
+      row.map(cell => {
+        if (typeof cell === 'object' && cell.type === 3) {
+          return { type: cell.type, label: cell.label };
+        }
+        return cell;
+      })
+    );
+    
+    const floorPlan = JSON.stringify(exportGrid);
     const blob = new Blob([floorPlan], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -87,83 +126,176 @@ const FloorPlanDesigner = () => {
     link.download = 'floorPlan.json';
     link.click();
   };
+  
+  const handleToolChange = (newTool) => {
+    // If currently in LED mode, only allow switching if placed 0 or 4 LEDs
+    if (tool === 'led' && newTool !== 'led') {
+      if (ledCount === 0 || ledCount === 4) {
+        setTool(newTool);
+      } else {
+        // Optionally show a message that they need to place all 4 LEDs
+        alert('Please place all 4 LEDs or remove them all before switching tools');
+      }
+    } else if (newTool === 'led') {
+      // Switching to LED mode
+      setTool('led');
+      setLedCount(0); // Reset LED count when selecting the tool
+    } else {
+      // Switching between non-LED tools
+      setTool(newTool);
+    }
+  };
+  
+  // Replace selectLedTool with simpler implementation that uses handleToolChange
+  const selectLedTool = () => {
+    handleToolChange('led');
+  };
+
+  const resetLedPlacement = () => {
+    if (ledCount === 4) {
+      // All 4 LEDs placed, reset count for next batch
+      setLedCount(0);
+    }
+  };
 
   return (
-    <div>
-      <h1>Floor Plan Designer</h1>
-      <div className="controls" style={{ marginBottom: 10 }}>
-        <div className="grid-size-controls" style={{ marginBottom: 10 }}>
-          <label style={{ marginRight: 10 }}>
-            Width:
-            <input
-              type="number"
-              min="1"
-              value={gridWidth}
-              onChange={(e) => setGridWidth(Math.max(1, parseInt(e.target.value) || 1))}
-              style={{ marginLeft: 5, width: '50px' }}
-            />
-          </label>
-          <label style={{ marginRight: 10 }}>
-            Height:
-            <input
-              type="number"
-              min="1"
-              value={gridHeight}
-              onChange={(e) => setGridHeight(Math.max(1, parseInt(e.target.value) || 1))}
-              style={{ marginLeft: 5, width: '50px' }}
-            />
-          </label>
-          <button onClick={() => resizeGrid(gridWidth, gridHeight)}>
-            Apply Size
-          </button>
+    <div className="floor-plan-designer">
+      {/* Main Header */}
+      <header className="main-header">
+        <h1>Floor Plan Designer</h1>
+      </header>
+      
+      {/* Navigation */}
+      <nav className="navbar">
+        <div className="container">
+          <span className="navbar-title">Design Control Panel</span>
         </div>
-        <div className="toolbar">
+      </nav>
+
+      <div className="container centered">
+        <div className="section">
+          <div className="panel">
+            <div className="card">
+              <div className="card-content">
+                <div className="form-row">
+                  <label className="form-group">
+                    <span className="form-label">Width:</span>
+                    <input
+                      type="number"
+                      min="1"
+                      value={gridWidth}
+                      onChange={(e) => setGridWidth(Math.max(1, parseInt(e.target.value) || 1))}
+                      className="form-input"
+                    />
+                  </label>
+                  <label className="form-group">
+                    <span className="form-label">Height:</span>
+                    <input
+                      type="number"
+                      min="1"
+                      value={gridHeight}
+                      onChange={(e) => setGridHeight(Math.max(1, parseInt(e.target.value) || 1))}
+                      className="form-input"
+                    />
+                  </label>
+                  <button 
+                    onClick={() => resizeGrid(gridWidth, gridHeight)}
+                    className="button button-outline-blue rounded"
+                  >
+                    Apply Size
+                  </button>
+                </div>
+
+                <div className="tools-container">
+                  <div className="tool-buttons">
+                    <button 
+                      onClick={() => handleToolChange('wall')} 
+                      className={`button rounded ${tool === 'wall' ? 'button-gray' : 'button-outline-gray'}`}
+                    >
+                      Wall
+                    </button>
+                    <button 
+                      onClick={() => handleToolChange('exit')} 
+                      className={`button rounded ${tool === 'exit' ? 'button-green' : 'button-outline-green'}`}
+                    >
+                      Exit
+                    </button>
+                    <button 
+                      onClick={() => handleToolChange('led')} 
+                      className={`button rounded ${tool === 'led' ? 'button-blue' : 'button-outline-blue'}`}
+                    >
+                      LED
+                    </button>
+                  </div>
+                  
+                  {tool === 'led' && (
+                    <div className="led-info">
+                      <span className="led-count">LEDs placed: {ledCount}/4</span>
+                      {ledCount === 4 && (
+                        <button onClick={resetLedPlacement} className="button small button-outline-blue">
+                          Place Next Set
+                        </button>
+                      )}
+                      <div className="led-label">
+                        Current LED Label: {nextLedLabel}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="section">
+          <div className="canvas-container">
+            <Stage 
+              width={GRID_WIDTH} 
+              height={GRID_HEIGHT} 
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={handleMouseUp}
+              style={{ backgroundColor: '#f8f9fa' }}
+            >
+              <Layer>
+                {grid.map((row, y) =>
+                  row.map((cell, x) => (
+                    <React.Fragment key={`${y}-${x}`}>
+                      <Rect
+                        x={x * CELL_SIZE}
+                        y={y * CELL_SIZE}
+                        width={CELL_SIZE}
+                        height={CELL_SIZE}
+                        fill={getCellColor(cell)}
+                        stroke="gray"
+                      />
+                      {typeof cell === 'object' && cell.type === 3 && (
+                        <Text
+                          x={x * CELL_SIZE + 2}
+                          y={y * CELL_SIZE + 10}
+                          text={cell.label.toString()}
+                          fontSize={10}
+                          fill="white"
+                        />
+                      )}
+                    </React.Fragment>
+                  ))
+                )}
+              </Layer>
+            </Stage>
+          </div>
+        </div>
+
+        <div className="export-container">
           <button 
-            onClick={() => setTool('wall')} 
-            style={{ 
-              backgroundColor: tool === 'wall' ? 'black' : 'white',
-              color: tool === 'wall' ? 'white' : 'black',
-              marginRight: 5 
-            }}
+            onClick={exportFloorPlan} 
+            className="export-button rounded"
           >
-            Wall
-          </button>
-          <button 
-            onClick={() => setTool('exit')} 
-            style={{ 
-              backgroundColor: tool === 'exit' ? 'green' : 'white',
-              color: tool === 'exit' ? 'white' : 'black' 
-            }}
-          >
-            Exit
+            Export Floor Plan
           </button>
         </div>
       </div>
-      <Stage 
-        width={GRID_WIDTH} 
-        height={GRID_HEIGHT} 
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-      >
-        <Layer>
-          {grid.map((row, y) =>
-            row.map((cell, x) => (
-              <Rect
-                key={`${y}-${x}`}
-                x={x * CELL_SIZE}
-                y={y * CELL_SIZE}
-                width={CELL_SIZE}
-                height={CELL_SIZE}
-                fill={getCellColor(cell)}
-                stroke="gray"
-              />
-            ))
-          )}
-        </Layer>
-      </Stage>
-      <button onClick={exportFloorPlan} style={{ marginTop: 10 }}>Export Floor Plan</button>
     </div>
   );
 };

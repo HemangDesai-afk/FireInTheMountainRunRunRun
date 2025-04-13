@@ -6,10 +6,11 @@ const FloorPlanDesigner = () => {
   const [gridWidth, setGridWidth] = useState(10);
   const [gridHeight, setGridHeight] = useState(10);
   const [grid, setGrid] = useState(Array(gridHeight).fill().map(() => Array(gridWidth).fill(0)));
-  const [tool, setTool] = useState('wall'); // 'wall', 'exit', or 'led'
+  const [tool, setTool] = useState('wall'); // 'wall', 'exit', 'led', or 'fire'
   const [isDrawing, setIsDrawing] = useState(false);
   const [nextLedLabel, setNextLedLabel] = useState(5000);
   const [ledCount, setLedCount] = useState(0);
+  const [mode, setMode] = useState('plan'); // 'plan' or 'simulate'
   
   const CELL_SIZE = 30;
   const GRID_WIDTH = grid[0].length * CELL_SIZE;
@@ -51,6 +52,8 @@ const FloorPlanDesigner = () => {
           setLedCount(prevCount => prevCount + 1);
         }
       }
+    } else if (tool === 'fire') {
+      newGrid[row][col] = newGrid[row][col] === 4 ? 0 : 4; // Use 4 instead of 3 to avoid conflict with LED
     }
     
     setGrid(newGrid);
@@ -64,6 +67,7 @@ const FloorPlanDesigner = () => {
     switch (value) {
       case 1: return 'black'; // wall
       case 2: return 'green'; // exit
+      case 4: return 'red'; // fire
       default: return 'white'; // empty
     }
   };
@@ -158,6 +162,60 @@ const FloorPlanDesigner = () => {
     }
   };
 
+  const runSimulation = async () => {
+    // Check if any fire has been placed
+    const hasFireCells = grid.some(row => row.some(cell => cell === 4));
+    
+    if (!hasFireCells) {
+      alert('Please place at least one fire cell before running the simulation.');
+      return;
+    }
+    
+    try {
+      // Export grid for API request
+      const exportGrid = grid.map(row => 
+        row.map(cell => {
+          if (typeof cell === 'object' && cell.type === 3) {
+            return { type: cell.type, label: cell.label };
+          }
+          return cell;
+        })
+      );
+      
+      // Make POST request to backend
+      const response = await fetch('http://localhost:8000/astar', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(exportGrid),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to run simulation');
+      }
+      
+      const result = await response.json();
+      console.log('Simulation result:', result);
+      
+      // Here you could add code to visualize the simulation results
+      alert('Simulation completed successfully!');
+    } catch (error) {
+      console.error('Error running simulation:', error);
+      alert(`Error: ${error.message}`);
+    }
+  };
+  
+  const switchMode = (newMode) => {
+    setMode(newMode);
+    // Reset tool on mode switch
+    if (newMode === 'plan') {
+      setTool('wall');
+    } else {
+      setTool('fire');
+    }
+  };
+
   return (
     <div className="floor-plan-designer">
       {/* Main Header */}
@@ -206,27 +264,64 @@ const FloorPlanDesigner = () => {
                   </button>
                 </div>
 
-                <div className="tools-container">
-                  <div className="tool-buttons">
+                {/* Mode Tabs */}
+                <div className="tabs-container">
+                  <div className="tabs">
                     <button 
-                      onClick={() => handleToolChange('wall')} 
-                      className={`button rounded ${tool === 'wall' ? 'button-gray' : 'button-outline-gray'}`}
+                      onClick={() => switchMode('plan')} 
+                      className={`tab-button ${mode === 'plan' ? 'active' : ''}`}
                     >
-                      Wall
+                      Plan
                     </button>
                     <button 
-                      onClick={() => handleToolChange('exit')} 
-                      className={`button rounded ${tool === 'exit' ? 'button-green' : 'button-outline-green'}`}
+                      onClick={() => switchMode('simulate')} 
+                      className={`tab-button ${mode === 'simulate' ? 'active' : ''}`}
                     >
-                      Exit
-                    </button>
-                    <button 
-                      onClick={() => handleToolChange('led')} 
-                      className={`button rounded ${tool === 'led' ? 'button-blue' : 'button-outline-blue'}`}
-                    >
-                      LED
+                      Simulate
                     </button>
                   </div>
+                </div>
+
+                <div className="tools-container">
+                  {mode === 'plan' ? (
+                    /* Plan mode tools */
+                    <div className="tool-buttons">
+                      <button 
+                        onClick={() => handleToolChange('wall')} 
+                        className={`button rounded ${tool === 'wall' ? 'button-gray' : 'button-outline-gray'}`}
+                      >
+                        Wall
+                      </button>
+                      <button 
+                        onClick={() => handleToolChange('exit')} 
+                        className={`button rounded ${tool === 'exit' ? 'button-green' : 'button-outline-green'}`}
+                      >
+                        Exit
+                      </button>
+                      <button 
+                        onClick={() => handleToolChange('led')} 
+                        className={`button rounded ${tool === 'led' ? 'button-blue' : 'button-outline-blue'}`}
+                      >
+                        LED
+                      </button>
+                    </div>
+                  ) : (
+                    /* Simulate mode tools */
+                    <div className="tool-buttons">
+                      <button 
+                        onClick={() => setTool('fire')} 
+                        className={`button rounded ${tool === 'fire' ? 'button-red' : 'button-outline-red'}`}
+                      >
+                        Fire
+                      </button>
+                      <button 
+                        onClick={runSimulation}
+                        className="button button-blue rounded"
+                      >
+                        Run Simulation
+                      </button>
+                    </div>
+                  )}
                   
                   {tool === 'led' && (
                     <div className="led-info">

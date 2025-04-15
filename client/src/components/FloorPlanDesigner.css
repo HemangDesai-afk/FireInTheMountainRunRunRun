@@ -271,6 +271,10 @@ body {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
 }
 
+.canvas-container .tile {
+  transition: background-color 0.3s ease; /* Smooth transition for color changes */
+}
+
 /* Export button */
 .export-container {
   display: flex;
@@ -294,6 +298,25 @@ body {
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
   background: linear-gradient(135deg, #3b5dc7 0%, #1d4ed8 100%);
+}
+
+/* Reset button */
+.reset-button {
+  background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);
+  color: white;
+  font-weight: 500;
+  padding: 0.8rem 2.5rem;
+  border-radius: 50px;
+  font-size: 1.05rem;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+  transition: all 0.3s;
+  margin-left: 1rem;
+}
+
+.reset-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(239, 68, 68, 0.4);
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
 }
 
 /* Responsive styles */

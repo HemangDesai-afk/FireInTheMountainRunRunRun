@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Stage, Layer, Rect, Text } from 'react-konva';
 import './FloorPlanDesigner.css';
 
@@ -11,6 +11,8 @@ const FloorPlanDesigner = () => {
   const [nextLedLabel, setNextLedLabel] = useState(5000);
   const [ledCount, setLedCount] = useState(0);
   const [mode, setMode] = useState('plan'); // 'plan' or 'simulate'
+  const [path, setPath] = useState([]); // Store the path
+  const [currentBlinkIndex, setCurrentBlinkIndex] = useState(-1); // For blinking animation
   
   const CELL_SIZE = 30;
   const GRID_WIDTH = grid[0].length * CELL_SIZE;
@@ -59,11 +61,31 @@ const FloorPlanDesigner = () => {
     setGrid(newGrid);
   };
   
-  const getCellColor = (value) => {
+  useEffect(() => {
+    if (path.length > 0) {
+      let index = 0;
+      const interval = setInterval(() => {
+        setCurrentBlinkIndex(index);
+        index++;
+        if (index >= path.length) {
+          clearInterval(interval);
+          setCurrentBlinkIndex(-1); // Reset after animation
+        }
+      }, 500); // Adjust blinking speed here
+      return () => clearInterval(interval);
+    }
+  }, [path]);
+
+  const getCellColor = (value, row, col) => {
+    if (path.some(([r, c]) => r === row && c === col)) {
+      if (currentBlinkIndex !== -1 && path[currentBlinkIndex][0] === row && path[currentBlinkIndex][1] === col) {
+        return 'darkblue'; // Blinking tile
+      }
+      return 'yellow'; // Highlighted path
+    }
     if (typeof value === 'object' && value.type === 3) {
       return 'blue'; // LED color
     }
-    
     switch (value) {
       case 1: return 'black'; // wall
       case 2: return 'green'; // exit
@@ -71,7 +93,7 @@ const FloorPlanDesigner = () => {
       default: return 'white'; // empty
     }
   };
-  
+
   const handleMouseDown = (e) => {
     const stage = e.target.getStage();
     const pointerPos = stage.getPointerPosition();
@@ -197,8 +219,11 @@ const FloorPlanDesigner = () => {
       
       const result = await response.json();
       console.log('Simulation result:', result);
+
+      if (result.result && result.result[0] && result.result[0].path) {
+        setPath(result.result[0].path); // Set the path for visualization
+      }
       
-      // Here you could add code to visualize the simulation results
       alert('Simulation completed successfully!');
     } catch (error) {
       console.error('Error running simulation:', error);
@@ -214,6 +239,14 @@ const FloorPlanDesigner = () => {
     } else {
       setTool('fire');
     }
+  };
+
+  const resetGrid = () => {
+    setGrid(Array(gridHeight).fill().map(() => Array(gridWidth).fill(0))); // Clear the grid
+    setPath([]); // Clear the path
+    setCurrentBlinkIndex(-1); // Reset blinking animation
+    setNextLedLabel(5000); // Reset LED labels
+    setLedCount(0); // Reset LED count
   };
 
   return (
@@ -315,10 +348,10 @@ const FloorPlanDesigner = () => {
                         Fire
                       </button>
                       <button 
-                        onClick={runSimulation}
+                        onClick={runSimulation} // Trigger simulation and path highlighting
                         className="button button-blue rounded"
                       >
-                        Run Simulation
+                        Simulate
                       </button>
                     </div>
                   )}
@@ -362,7 +395,7 @@ const FloorPlanDesigner = () => {
                         y={y * CELL_SIZE}
                         width={CELL_SIZE}
                         height={CELL_SIZE}
-                        fill={getCellColor(cell)}
+                        fill={getCellColor(cell, y, x)}
                         stroke="gray"
                       />
                       {typeof cell === 'object' && cell.type === 3 && (
@@ -388,6 +421,12 @@ const FloorPlanDesigner = () => {
             className="export-button rounded"
           >
             Export Floor Plan
+          </button>
+          <button 
+            onClick={resetGrid} 
+            className="reset-button rounded"
+          >
+            Reset Grid
           </button>
         </div>
       </div>

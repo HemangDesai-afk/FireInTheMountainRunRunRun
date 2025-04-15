@@ -153,7 +153,7 @@ def run_astar_safest(data):
     return {
         "path": formatted_path,
         "length": len(path) - 1,
-        "safety_score": 1.0 - visited[path[-1]]  # Normalized safety score
+        # "safety_score": 1.0 - visited[path[-1]]  # Normalized safety score
     }
 
 def run_aco(grid, start=[0, 0], heatmap=None, n_ants=20, n_iterations=50, alpha=1, beta=3, evaporation=0.5, Q=100):

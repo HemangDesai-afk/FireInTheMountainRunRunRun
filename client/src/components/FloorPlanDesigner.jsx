@@ -13,6 +13,7 @@ const FloorPlanDesigner = () => {
   const [mode, setMode] = useState('plan'); // 'plan' or 'simulate'
   const [path, setPath] = useState([]); // Store the path
   const [currentBlinkIndex, setCurrentBlinkIndex] = useState(-1); // For blinking animation
+  const [animationSpeed, setAnimationSpeed] = useState(500); // Default speed: 500ms
   
   const CELL_SIZE = 30;
   const GRID_WIDTH = grid[0].length * CELL_SIZE;
@@ -71,10 +72,10 @@ const FloorPlanDesigner = () => {
           clearInterval(interval);
           setCurrentBlinkIndex(-1); // Reset after animation
         }
-      }, 500); // Adjust blinking speed here
+      }, animationSpeed); // Use the animation speed state variable
       return () => clearInterval(interval);
     }
-  }, [path]);
+  }, [path, animationSpeed]); // Add animationSpeed as a dependency
 
   const getCellColor = (value, row, col) => {
     if (path.some(([r, c]) => r === row && c === col)) {
@@ -353,6 +354,27 @@ const FloorPlanDesigner = () => {
                       >
                         Simulate
                       </button>
+                      
+                      {/* Animation speed slider */}
+                      <div className="simulation-speed">
+                        <label htmlFor="speed-slider" className="speed-label">
+                          Simulation Speed:
+                        </label>
+                        <div className="slider-container">
+                          <span>Slow</span>
+                          <input
+                            id="speed-slider"
+                            type="range"
+                            min="100"
+                            max="1000"
+                            step="100"
+                            value={1100 - animationSpeed} // Invert value (low ms = fast)
+                            onChange={(e) => setAnimationSpeed(1100 - parseInt(e.target.value))}
+                            className="speed-slider"
+                          />
+                          <span>Fast</span>
+                        </div>
+                      </div>
                     </div>
                   )}
                   

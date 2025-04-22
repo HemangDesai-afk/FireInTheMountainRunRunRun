@@ -15,6 +15,27 @@ const FloorPlanDesigner = () => {
   const [blinkIndices, setBlinkIndices] = useState([]); // Track blink indices for all paths
   const [isAnimating, setIsAnimating] = useState(false); // Track if animation is in progress
   const [animationSpeed, setAnimationSpeed] = useState(500); // Default speed: 500ms
+  const [selectedAlgorithm, setSelectedAlgorithm] = useState('A*'); // Default algorithm
+  const [selectedVariant, setSelectedVariant] = useState('Plain'); // Default variant
+
+  // Define routes for different algorithm and variant combinations
+  const algorithmRoutes = {
+    'Dijkstras': {
+      'Plain': 'http://localhost:8000/dijkstra/plain',
+      'Safest': 'http://localhost:8000/dijkstra/safest',
+      'Modified': 'http://localhost:8000/dijkstra/modified'
+    },
+    'A*': {
+      'Plain': 'http://localhost:8000/astar/plain',
+      'Safest': 'http://localhost:8000/astar/safest',
+      'Modified': 'http://localhost:8000/astar/modified'
+    },
+    'ACO': {
+      'Plain': 'http://localhost:8000/aco/plain',
+      'Safest': 'http://localhost:8000/aco/safest',
+      'Modified': 'http://localhost:8000/aco/modified'
+    }
+  };
 
   const CELL_SIZE = 30;
   const GRID_WIDTH = grid[0].length * CELL_SIZE;
@@ -275,7 +296,11 @@ const FloorPlanDesigner = () => {
         })
       );
 
-      const response = await fetch('http://localhost:8000/astar', {
+      // Use the selected algorithm and variant to determine the route
+      const routeUrl = algorithmRoutes[selectedAlgorithm][selectedVariant];
+      console.log(`Making request to: ${routeUrl}`);
+
+      const response = await fetch(routeUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -422,9 +447,43 @@ const FloorPlanDesigner = () => {
                       >
                         Fire
                       </button>
+                      
+                      {/* Algorithm Selection */}
+                      <div className="algorithm-selection" style={{ margin: '10px 0' }}>
+                        <div className="selection-label">Algorithm:</div>
+                        <div className="selection-buttons" style={{ display: 'flex', gap: '5px' }}>
+                          {Object.keys(algorithmRoutes).map(algo => (
+                            <button
+                              key={algo}
+                              onClick={() => setSelectedAlgorithm(algo)}
+                              className={`button rounded ${selectedAlgorithm === algo ? 'button-blue' : 'button-outline-blue'}`}
+                            >
+                              {algo}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      
+                      {/* Variant Selection */}
+                      <div className="variant-selection" style={{ margin: '10px 0' }}>
+                        <div className="selection-label">Variant:</div>
+                        <div className="selection-buttons" style={{ display: 'flex', gap: '5px' }}>
+                          {['Plain', 'Safest', 'Modified'].map(variant => (
+                            <button
+                              key={variant}
+                              onClick={() => setSelectedVariant(variant)}
+                              className={`button rounded ${selectedVariant === variant ? 'button-green' : 'button-outline-green'}`}
+                            >
+                              {variant}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      
                       <button 
                         onClick={runSimulation}
                         className="button button-blue rounded"
+                        style={{ marginTop: '10px' }}
                       >
                         Simulate
                       </button>

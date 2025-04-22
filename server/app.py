@@ -16,11 +16,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.post('/astar')
-async def astar_route(request: Request):
+@app.post('/astar/{subroute}')
+async def astar_route(request: Request, subroute: str):
     """
     Route for A* algorithm pathfinding
     """
+    if subroute not in ["plain", "safest", "modified"]:
+        return JSONResponse(
+            status_code=400,
+            content={"message": "Invalid subroute. Use 'plain', 'safest', or 'modified'."}
+        )
+    if subroute == "plain":
+        pass
+    elif subroute == "safest":
+        pass
+    else:
+        pass
     try:
         data = await request.json()
         start_positions = find_led_clusters(data)
@@ -37,11 +48,23 @@ async def astar_route(request: Request):
         print("Error:", str(e))
         raise HTTPException(status_code=400, detail=str(e))
 
-@app.post('/astarsafest')
-async def astar_safest_route(request: Request):
+@app.post('/dijkstra/{subroute}')
+async def astar_safest_route(request: Request, subroute: str):
     """
     Route for safest path using A* algorithm
     """
+    if subroute not in ["plain", "safest", "modified"]:
+        return JSONResponse(
+            status_code=400,
+            content={"message": "Invalid subroute. Use 'plain', 'safest', or 'modified'."}
+        )
+    if subroute == "plain":
+        pass
+    elif subroute == "safest":
+        pass
+    else:
+        pass
+    
     try:
         data = await request.json()
         data = clean_json_data(data)
@@ -58,11 +81,23 @@ async def astar_safest_route(request: Request):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-@app.post('/aco')
-async def aco_route(request: Request):
+@app.post('/aco/{subroute}')
+async def aco_route(request: Request, subroute: str):
     """
     Route for Ant Colony Optimization algorithm
     """
+    if subroute not in ["plain", "safest", "modified"]:
+        return JSONResponse(
+            status_code=400,
+            content={"message": "Invalid subroute. Use 'plain', 'safest', or 'modified'."}
+        )
+    
+    if subroute == "plain":
+        pass
+    elif subroute == "safest":
+        pass
+    else:
+        pass
     try:
         data = await request.json()
         data = clean_json_data(data)

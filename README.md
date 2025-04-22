@@ -21,6 +21,6 @@ python app.py
 (another terminal)
 cd client
 npm install
-npm start
+npm run dev
 ```
 3. Go to browser at: `https://localhost:3000`

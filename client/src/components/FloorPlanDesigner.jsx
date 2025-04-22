@@ -11,87 +11,127 @@ const FloorPlanDesigner = () => {
   const [nextLedLabel, setNextLedLabel] = useState(5000);
   const [ledCount, setLedCount] = useState(0);
   const [mode, setMode] = useState('plan'); // 'plan' or 'simulate'
-  const [path, setPath] = useState([]); // Store the path
+  const [paths, setPaths] = useState([]); // Store multiple paths
+  const [currentPathIndex, setCurrentPathIndex] = useState(0); // Track which path is being animated
   const [currentBlinkIndex, setCurrentBlinkIndex] = useState(-1); // For blinking animation
+  const [isAnimating, setIsAnimating] = useState(false); // Track if animation is in progress
   const [animationSpeed, setAnimationSpeed] = useState(500); // Default speed: 500ms
-  
+
   const CELL_SIZE = 30;
   const GRID_WIDTH = grid[0].length * CELL_SIZE;
   const GRID_HEIGHT = grid.length * CELL_SIZE;
-  
+
   const resizeGrid = (newWidth, newHeight) => {
-    // Create new grid with desired dimensions
     const newGrid = Array(newHeight).fill().map((_, rowIndex) => {
       return Array(newWidth).fill().map((_, colIndex) => {
-        // Preserve existing cells when possible
         if (rowIndex < grid.length && colIndex < grid[0].length) {
           return grid[rowIndex][colIndex];
         }
-        return 0; // Default to empty for new cells
+        return 0;
       });
     });
     setGrid(newGrid);
   };
 
   const handleCellChange = (row, col) => {
-    const newGrid = grid.map((r, i) => [...r]); // Create deep copy
-    
+    const newGrid = grid.map((r, i) => [...r]);
+
     if (tool === 'wall') {
       newGrid[row][col] = newGrid[row][col] === 1 ? 0 : 1;
     } else if (tool === 'exit') {
       newGrid[row][col] = newGrid[row][col] === 2 ? 0 : 2;
     } else if (tool === 'led') {
-      // Only allow LED placement if we haven't placed 4 already
       if (ledCount < 4) {
-        // If cell already has an LED, remove it
         if (typeof newGrid[row][col] === 'object' && newGrid[row][col].type === 3) {
           newGrid[row][col] = 0;
           setNextLedLabel(nextLedLabel - 1);
           setLedCount(prevCount => prevCount - 1);
         } else {
-          // Place a new LED
           newGrid[row][col] = { type: 3, label: nextLedLabel };
           setNextLedLabel(nextLedLabel + 1);
           setLedCount(prevCount => prevCount + 1);
         }
       }
     } else if (tool === 'fire') {
-      newGrid[row][col] = newGrid[row][col] === 4 ? 0 : 4; // Use 4 instead of 3 to avoid conflict with LED
+      newGrid[row][col] = newGrid[row][col] === 4 ? 0 : 4;
     }
-    
+
     setGrid(newGrid);
   };
-  
+
   useEffect(() => {
-    if (path.length > 0) {
+    setCurrentPathIndex(0);
+    setCurrentBlinkIndex(-1);
+    setIsAnimating(false);
+
+    if (paths.length > 0) {
+      setIsAnimating(true);
+    }
+  }, [paths]);
+
+  useEffect(() => {
+    if (isAnimating && paths.length > 0 && currentPathIndex < paths.length) {
+      const currentPath = paths[currentPathIndex];
+
       let index = 0;
       const interval = setInterval(() => {
         setCurrentBlinkIndex(index);
         index++;
-        if (index >= path.length) {
+
+        if (index >= currentPath.length) {
           clearInterval(interval);
-          setCurrentBlinkIndex(-1); // Reset after animation
+          setCurrentBlinkIndex(-1);
+
+          setTimeout(() => {
+            if (currentPathIndex < paths.length - 1) {
+              setCurrentPathIndex(prevIndex => prevIndex + 1);
+            } else {
+              setIsAnimating(false);
+            }
+          }, 1000);
         }
-      }, animationSpeed); // Use the animation speed state variable
+      }, animationSpeed);
+
       return () => clearInterval(interval);
     }
-  }, [path, animationSpeed]); // Add animationSpeed as a dependency
+  }, [paths, currentPathIndex, isAnimating, animationSpeed]);
 
   const getCellColor = (value, row, col) => {
-    if (path.some(([r, c]) => r === row && c === col)) {
-      if (currentBlinkIndex !== -1 && path[currentBlinkIndex][0] === row && path[currentBlinkIndex][1] === col) {
-        return 'darkblue'; // Blinking tile
+    const isInAnyPath = paths.some(path =>
+      path.some(([r, c]) => r === row && c === col)
+    );
+
+    if (isAnimating && currentPathIndex < paths.length) {
+      const currentPath = paths[currentPathIndex];
+      const isInCurrentPath = currentPath.some(([r, c]) => r === row && c === col);
+
+      if (isInCurrentPath && currentBlinkIndex !== -1 &&
+          currentBlinkIndex < currentPath.length &&
+          currentPath[currentBlinkIndex][0] === row &&
+          currentPath[currentBlinkIndex][1] === col) {
+        return 'darkblue';
       }
-      return 'yellow'; // Highlighted path
+
+      if (isInCurrentPath) {
+        return 'yellow';
+      }
+
+      if (isInAnyPath) {
+        return 'lightyellow';
+      }
+    } else if (isInAnyPath) {
+      return 'lightyellow';
     }
+
     if (typeof value === 'object' && value.type === 3) {
-      return 'blue'; // LED color
+      return 'blue';
     }
+
     switch (value) {
-      case 1: return 'black'; // wall
-      case 2: return 'green'; // exit
-      case 4: return 'red'; // fire
-      default: return 'white'; // empty
+      case 1: return 'black';
+      case 2: return 'green';
+      case 4: return 'red';
+      default: return 'white';
     }
   };
 
@@ -100,28 +140,26 @@ const FloorPlanDesigner = () => {
     const pointerPos = stage.getPointerPosition();
     const x = Math.floor(pointerPos.x / CELL_SIZE);
     const y = Math.floor(pointerPos.y / CELL_SIZE);
-    
+
     if (x >= 0 && x < grid[0].length && y >= 0 && y < grid.length) {
       handleCellChange(y, x);
       setIsDrawing(true);
     }
   };
-  
+
   const handleMouseMove = (e) => {
     if (!isDrawing) return;
-    
+
     const stage = e.target.getStage();
     const pointerPos = stage.getPointerPosition();
     const x = Math.floor(pointerPos.x / CELL_SIZE);
     const y = Math.floor(pointerPos.y / CELL_SIZE);
-    
+
     if (x >= 0 && x < grid[0].length && y >= 0 && y < grid.length) {
       if (tool === 'led') {
-        // For LEDs, we handle in mouseDown only to control the count precisely
         return;
       }
-      
-      // Don't modify if already changed to prevent unnecessary re-renders
+
       if ((tool === 'wall' && grid[y][x] !== 1) || (tool === 'exit' && grid[y][x] !== 2)) {
         const newGrid = grid.map((r, i) => [...r]);
         newGrid[y][x] = tool === 'wall' ? 1 : 2;
@@ -129,14 +167,13 @@ const FloorPlanDesigner = () => {
       }
     }
   };
-  
+
   const handleMouseUp = () => {
     setIsDrawing(false);
   };
-  
+
   const exportFloorPlan = () => {
-    // Convert grid with objects to a simpler format for export
-    const exportGrid = grid.map(row => 
+    const exportGrid = grid.map(row =>
       row.map(cell => {
         if (typeof cell === 'object' && cell.type === 3) {
           return { type: cell.type, label: cell.label };
@@ -144,7 +181,7 @@ const FloorPlanDesigner = () => {
         return cell;
       })
     );
-    
+
     const floorPlan = JSON.stringify(exportGrid);
     const blob = new Blob([floorPlan], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -153,50 +190,42 @@ const FloorPlanDesigner = () => {
     link.download = 'floorPlan.json';
     link.click();
   };
-  
+
   const handleToolChange = (newTool) => {
-    // If currently in LED mode, only allow switching if placed 0 or 4 LEDs
     if (tool === 'led' && newTool !== 'led') {
       if (ledCount === 0 || ledCount === 4) {
         setTool(newTool);
       } else {
-        // Optionally show a message that they need to place all 4 LEDs
         alert('Please place all 4 LEDs or remove them all before switching tools');
       }
     } else if (newTool === 'led') {
-      // Switching to LED mode
       setTool('led');
-      setLedCount(0); // Reset LED count when selecting the tool
+      setLedCount(0);
     } else {
-      // Switching between non-LED tools
       setTool(newTool);
     }
   };
-  
-  // Replace selectLedTool with simpler implementation that uses handleToolChange
+
   const selectLedTool = () => {
     handleToolChange('led');
   };
 
   const resetLedPlacement = () => {
     if (ledCount === 4) {
-      // All 4 LEDs placed, reset count for next batch
       setLedCount(0);
     }
   };
 
   const runSimulation = async () => {
-    // Check if any fire has been placed
     const hasFireCells = grid.some(row => row.some(cell => cell === 4));
-    
+
     if (!hasFireCells) {
       alert('Please place at least one fire cell before running the simulation.');
       return;
     }
-    
+
     try {
-      // Export grid for API request
-      const exportGrid = grid.map(row => 
+      const exportGrid = grid.map(row =>
         row.map(cell => {
           if (typeof cell === 'object' && cell.type === 3) {
             return { type: cell.type, label: cell.label };
@@ -204,8 +233,7 @@ const FloorPlanDesigner = () => {
           return cell;
         })
       );
-      
-      // Make POST request to backend
+
       const response = await fetch('http://localhost:8000/astar', {
         method: 'POST',
         headers: {
@@ -213,28 +241,37 @@ const FloorPlanDesigner = () => {
         },
         body: JSON.stringify(exportGrid),
       });
-      
+
       if (!response.ok) {
         throw new Error('Failed to run simulation');
       }
-      
+
       const result = await response.json();
       console.log('Simulation result:', result);
 
-      if (result.result && result.result[0] && result.result[0].path) {
-        setPath(result.result[0].path); // Set the path for visualization
+      if (result.result && Array.isArray(result.result)) {
+        const allPaths = result.result
+          .filter(item => item && Array.isArray(item.path))
+          .map(item => item.path);
+
+        setPaths(allPaths);
+
+        if (allPaths.length === 0) {
+          alert('No valid paths found in the simulation result.');
+        } else {
+          alert(`Simulation completed successfully! Found ${allPaths.length} path(s).`);
+        }
+      } else {
+        alert('Unexpected response format from simulation.');
       }
-      
-      alert('Simulation completed successfully!');
     } catch (error) {
       console.error('Error running simulation:', error);
       alert(`Error: ${error.message}`);
     }
   };
-  
+
   const switchMode = (newMode) => {
     setMode(newMode);
-    // Reset tool on mode switch
     if (newMode === 'plan') {
       setTool('wall');
     } else {
@@ -243,21 +280,21 @@ const FloorPlanDesigner = () => {
   };
 
   const resetGrid = () => {
-    setGrid(Array(gridHeight).fill().map(() => Array(gridWidth).fill(0))); // Clear the grid
-    setPath([]); // Clear the path
-    setCurrentBlinkIndex(-1); // Reset blinking animation
-    setNextLedLabel(5000); // Reset LED labels
-    setLedCount(0); // Reset LED count
+    setGrid(Array(gridHeight).fill().map(() => Array(gridWidth).fill(0)));
+    setPaths([]);
+    setCurrentPathIndex(0);
+    setCurrentBlinkIndex(-1);
+    setIsAnimating(false);
+    setNextLedLabel(5000);
+    setLedCount(0);
   };
 
   return (
     <div className="floor-plan-designer">
-      {/* Main Header */}
       <header className="main-header">
         <h1>Floor Plan Designer</h1>
       </header>
-      
-      {/* Navigation */}
+
       <nav className="navbar">
         <div className="container">
           <span className="navbar-title">Design Control Panel</span>
@@ -298,7 +335,6 @@ const FloorPlanDesigner = () => {
                   </button>
                 </div>
 
-                {/* Mode Tabs */}
                 <div className="tabs-container">
                   <div className="tabs">
                     <button 
@@ -318,7 +354,6 @@ const FloorPlanDesigner = () => {
 
                 <div className="tools-container">
                   {mode === 'plan' ? (
-                    /* Plan mode tools */
                     <div className="tool-buttons">
                       <button 
                         onClick={() => handleToolChange('wall')} 
@@ -340,7 +375,6 @@ const FloorPlanDesigner = () => {
                       </button>
                     </div>
                   ) : (
-                    /* Simulate mode tools */
                     <div className="tool-buttons">
                       <button 
                         onClick={() => setTool('fire')} 
@@ -349,13 +383,12 @@ const FloorPlanDesigner = () => {
                         Fire
                       </button>
                       <button 
-                        onClick={runSimulation} // Trigger simulation and path highlighting
+                        onClick={runSimulation}
                         className="button button-blue rounded"
                       >
                         Simulate
                       </button>
-                      
-                      {/* Animation speed slider */}
+
                       <div className="simulation-speed">
                         <label htmlFor="speed-slider" className="speed-label">
                           Simulation Speed:
@@ -368,7 +401,7 @@ const FloorPlanDesigner = () => {
                             min="100"
                             max="1000"
                             step="100"
-                            value={1100 - animationSpeed} // Invert value (low ms = fast)
+                            value={1100 - animationSpeed}
                             onChange={(e) => setAnimationSpeed(1100 - parseInt(e.target.value))}
                             className="speed-slider"
                           />
@@ -377,7 +410,7 @@ const FloorPlanDesigner = () => {
                       </div>
                     </div>
                   )}
-                  
+
                   {tool === 'led' && (
                     <div className="led-info">
                       <span className="led-count">LEDs placed: {ledCount}/4</span>

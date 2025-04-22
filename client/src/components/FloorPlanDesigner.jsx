@@ -12,8 +12,7 @@ const FloorPlanDesigner = () => {
   const [ledCount, setLedCount] = useState(0);
   const [mode, setMode] = useState('plan'); // 'plan' or 'simulate'
   const [paths, setPaths] = useState([]); // Store multiple paths
-  const [currentPathIndex, setCurrentPathIndex] = useState(0); // Track which path is being animated
-  const [currentBlinkIndex, setCurrentBlinkIndex] = useState(-1); // For blinking animation
+  const [blinkIndices, setBlinkIndices] = useState([]); // Track blink indices for all paths
   const [isAnimating, setIsAnimating] = useState(false); // Track if animation is in progress
   const [animationSpeed, setAnimationSpeed] = useState(500); // Default speed: 500ms
 
@@ -60,78 +59,120 @@ const FloorPlanDesigner = () => {
   };
 
   useEffect(() => {
-    setCurrentPathIndex(0);
-    setCurrentBlinkIndex(-1);
-    setIsAnimating(false);
-
-    if (paths.length > 0) {
-      setIsAnimating(true);
-    }
+    // Initialize blink indices when paths change
+    setBlinkIndices(paths.map(() => -1));
+    setIsAnimating(paths.length > 0);
   }, [paths]);
 
   useEffect(() => {
-    if (isAnimating && paths.length > 0 && currentPathIndex < paths.length) {
-      const currentPath = paths[currentPathIndex];
+    if (isAnimating && paths.length > 0) {
+      // Find the longest path length to determine when to stop animation
+      const maxPathLength = Math.max(...paths.map(path => path.length));
 
-      let index = 0;
+      // Create a new array to track animation progress for all paths
+      let indices = paths.map(() => 0);
+
       const interval = setInterval(() => {
-        setCurrentBlinkIndex(index);
-        index++;
-
-        if (index >= currentPath.length) {
-          clearInterval(interval);
-          setCurrentBlinkIndex(-1);
-
-          setTimeout(() => {
-            if (currentPathIndex < paths.length - 1) {
-              setCurrentPathIndex(prevIndex => prevIndex + 1);
-            } else {
-              setIsAnimating(false);
+        setBlinkIndices(prevIndices => {
+          // Update indices for each path
+          return indices.map((index, pathIdx) => {
+            // If this path's animation is complete, keep it at -1
+            if (index >= paths[pathIdx].length) {
+              return -1;
             }
-          }, 1000);
+            return index;
+          });
+        });
+
+        // Increment indices for next frame
+        indices = indices.map((index, pathIdx) => {
+          if (index < paths[pathIdx].length) {
+            return index + 1;
+          }
+          return index;
+        });
+
+        // Check if all paths have completed their animation
+        const allComplete = indices.every((index, pathIdx) => index >= paths[pathIdx].length);
+        if (allComplete) {
+          clearInterval(interval);
+          setBlinkIndices(paths.map(() => -1)); // Reset all indices
+          setIsAnimating(false);
         }
       }, animationSpeed);
 
       return () => clearInterval(interval);
     }
-  }, [paths, currentPathIndex, isAnimating, animationSpeed]);
+  }, [paths, isAnimating, animationSpeed]);
+
+  const getPathColor = (pathIndex) => {
+    const colors = [
+      '#FFD700', // Gold
+      '#FF6347', // Tomato
+      '#4169E1', // RoyalBlue
+      '#32CD32', // LimeGreen
+      '#9370DB', // MediumPurple
+      '#FF69B4', // HotPink
+      '#00CED1', // DarkTurquoise
+      '#FFA500'  // Orange
+    ];
+    return colors[pathIndex % colors.length];
+  };
+
+  const getPathBlinkColor = (pathIndex) => {
+    const blinkColors = [
+      '#DAA520', // DarkGoldenrod
+      '#CD5C5C', // IndianRed
+      '#0000CD', // MediumBlue
+      '#006400', // DarkGreen
+      '#663399', // RebeccaPurple
+      '#C71585', // MediumVioletRed
+      '#008B8B', // DarkCyan
+      '#B8860B'  // DarkGoldenrod
+    ];
+    return blinkColors[pathIndex % blinkColors.length];
+  };
 
   const getCellColor = (value, row, col) => {
-    const isInAnyPath = paths.some(path =>
-      path.some(([r, c]) => r === row && c === col)
-    );
+    // Check which paths contain this cell
+    const pathIndices = [];
+    paths.forEach((path, index) => {
+      if (path.some(([r, c]) => r === row && c === col)) {
+        pathIndices.push(index);
+      }
+    });
 
-    if (isAnimating && currentPathIndex < paths.length) {
-      const currentPath = paths[currentPathIndex];
-      const isInCurrentPath = currentPath.some(([r, c]) => r === row && c === col);
+    if (pathIndices.length > 0) {
+      // Cell is part of at least one path
 
-      if (isInCurrentPath && currentBlinkIndex !== -1 &&
-          currentBlinkIndex < currentPath.length &&
-          currentPath[currentBlinkIndex][0] === row &&
-          currentPath[currentBlinkIndex][1] === col) {
-        return 'darkblue';
+      // Check if it's currently blinking in any path
+      for (let i = 0; i < pathIndices.length; i++) {
+        const pathIdx = pathIndices[i];
+        const blinkIdx = blinkIndices[pathIdx];
+
+        if (blinkIdx !== -1 &&
+            blinkIdx < paths[pathIdx].length &&
+            paths[pathIdx][blinkIdx][0] === row &&
+            paths[pathIdx][blinkIdx][1] === col) {
+          return getPathBlinkColor(pathIdx); // Return blink color for this path
+        }
       }
 
-      if (isInCurrentPath) {
-        return 'yellow';
-      }
-
-      if (isInAnyPath) {
-        return 'lightyellow';
-      }
-    } else if (isInAnyPath) {
-      return 'lightyellow';
+      // Not blinking, return the regular path color
+      // If cell is part of multiple paths, use the first path's color
+      return getPathColor(pathIndices[0]);
     }
 
+    // Default colors for non-path cells remain the same
     if (typeof value === 'object' && value.type === 3) {
-      return 'blue';
+      return 'blue'; // LED color
     }
 
     switch (value) {
-      case 1: return 'black';
-      case 2: return 'green';
-      case 4: return 'red';
-      default: return 'white';
+      case 1: return 'black'; // wall
+      case 2: return 'green'; // exit
+      case 4: return 'red'; // fire
+      default: return 'white'; // empty
     }
   };
 
@@ -282,8 +323,7 @@ const FloorPlanDesigner = () => {
   const resetGrid = () => {
     setGrid(Array(gridHeight).fill().map(() => Array(gridWidth).fill(0)));
     setPaths([]);
-    setCurrentPathIndex(0);
-    setCurrentBlinkIndex(-1);
+    setBlinkIndices([]);
     setIsAnimating(false);
     setNextLedLabel(5000);
     setLedCount(0);

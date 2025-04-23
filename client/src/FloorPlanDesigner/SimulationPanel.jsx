@@ -1,0 +1,87 @@
+import React from 'react';
+
+const SimulationPanel = ({
+  tool,
+  setTool,
+  algorithmRoutes,
+  selectedAlgorithm,
+  setSelectedAlgorithm,
+  selectedVariant,
+  setSelectedVariant,
+  animationSpeed,
+  setAnimationSpeed,
+  runSimulation
+}) => (
+  <div className="tools-container">
+    <div className="tool-buttons">
+      <button 
+        onClick={() => setTool('fire')} 
+        className={`button rounded ${tool === 'fire' ? 'button-red' : 'button-outline-red'}`}
+      >
+        Fire
+      </button>
+      
+      {/* Algorithm Selection */}
+      <div className="algorithm-selection" style={{ margin: '10px 0' }}>
+        <div className="selection-label">Algorithm:</div>
+        <div className="selection-buttons" style={{ display: 'flex', gap: '5px' }}>
+          {Object.keys(algorithmRoutes).map(algo => (
+            <button
+              key={algo}
+              onClick={() => setSelectedAlgorithm(algo)}
+              className={`button rounded ${selectedAlgorithm === algo ? 'button-blue' : 'button-outline-blue'}`}
+            >
+              {algo}
+            </button>
+          ))}
+        </div>
+      </div>
+      
+      {/* Variant Selection */}
+      <div className="variant-selection" style={{ margin: '10px 0' }}>
+        <div className="selection-label">Variant:</div>
+        <div className="selection-buttons" style={{ display: 'flex', gap: '5px' }}>
+          {['Plain', 'Safest', 'Modified'].map(variant => (
+            <button
+              key={variant}
+              onClick={() => setSelectedVariant(variant)}
+              className={`button rounded ${selectedVariant === variant ? 'button-green' : 'button-outline-green'}`}
+            >
+              {variant}
+            </button>
+          ))}
+        </div>
+      </div>
+      
+      <button 
+        onClick={runSimulation}
+        className="button button-blue rounded"
+        style={{ marginTop: '10px' }}
+      >
+        Simulate
+      </button>
+
+      <div className="simulation-speed">
+        <label htmlFor="speed-slider" className="speed-label">
+          Simulation Speed:
+        </label>
+        <div className="slider-container">
+          <span>Slow</span>
+          <input
+            id="speed-slider"
+            type="range"
+            min="100"
+            max="1000"
+            step="100"
+            value={1100 - animationSpeed}
+            onChange={(e) => setAnimationSpeed(1100 - parseInt(e.target.value))}
+            className="speed-slider"
+          />
+          <span>Fast</span>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
+export default SimulationPanel;

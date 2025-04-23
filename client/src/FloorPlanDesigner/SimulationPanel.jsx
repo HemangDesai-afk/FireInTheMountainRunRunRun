@@ -14,7 +14,10 @@ const SimulationPanel = ({
   setFireSpreadInterval,
   timer,
   runSimulation,
-  stopFireSpread
+  stopFireSpread,
+  isPaused,
+  togglePause,
+  resetSimulation
 }) => (
   <div className="tools-container">
     <div className="tool-buttons">
@@ -65,6 +68,29 @@ const SimulationPanel = ({
         Simulate
       </button>
 
+      <div className="simulation-controls" style={{ marginTop: '10px', display: 'flex', gap: '10px', justifyContent: 'center' }}>
+        <button
+          onClick={togglePause}
+          className="button button-yellow rounded"
+        >
+          {isPaused ? 'Resume' : 'Pause'}
+        </button>
+        
+        <button
+          onClick={resetSimulation}
+          className="button button-orange rounded"
+        >
+          Reset
+        </button>
+        
+        <button 
+          onClick={stopFireSpread}
+          className="button button-red rounded"
+        >
+          Stop
+        </button>
+      </div>
+
       <div className="simulation-speed">
         <label htmlFor="speed-slider" className="speed-label">
           Simulation Speed:
@@ -103,14 +129,6 @@ const SimulationPanel = ({
       <div className="simulation-timer">
         <span>Simulation Timer: {timer}s</span>
       </div>
-
-      <button 
-        onClick={stopFireSpread}
-        className="button button-red rounded"
-        style={{ marginTop: '10px' }}
-      >
-        Stop Simulation
-      </button>
     </div>
   </div>
 );

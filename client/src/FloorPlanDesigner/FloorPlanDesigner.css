@@ -233,6 +233,34 @@ body {
   background-color: #fef2f2;
 }
 
+.button-yellow {
+  background-color: #EAB308;
+  color: white;
+}
+
+.button-yellow:hover {
+  background-color: #CA8A04;
+}
+
+.button-orange {
+  background-color: #F59E0B;
+  color: white;
+}
+
+.button-orange:hover {
+  background-color: #D97706;
+}
+
+.button-outline-yellow {
+  background-color: transparent;
+  border: 1px solid #EAB308;
+  color: #EAB308;
+}
+
+.button-outline-yellow:hover {
+  background-color: #FEFCE8;
+}
+
 .small {
   font-size: 0.85rem;
   padding: 0.4rem 0.8rem;
@@ -381,6 +409,14 @@ body {
   padding: 8px 16px;
   border-radius: 8px;
   display: inline-block;
+}
+
+/* Simulation Controls */
+.simulation-controls {
+  display: flex;
+  margin-top: 15px;
+  justify-content: center;
+  gap: 10px;
 }
 
 /* Responsive styles */

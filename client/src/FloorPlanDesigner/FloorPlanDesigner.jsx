@@ -8,10 +8,12 @@ import SimulationPanel from './SimulationPanel';
 import GridCanvas from './GridCanvas';
 import ActionButtons from './ActionButtons';
 import { 
-  spreadFire, 
   startFireSpread, 
   stopFireSpread, 
-  runSimulation as runSimulationUtil 
+  pauseFireSpread,
+  resumeFireSpread,
+  resetSimulation,
+  runSimulation as runSimulationUtil
 } from './SimulationUtils';
 
 const FloorPlanDesigner = () => {
@@ -34,6 +36,7 @@ const FloorPlanDesigner = () => {
   const [fireSpreadTimeout, setFireSpreadTimeout] = useState(null); // Timeout for fire spread
   const [gasSpreadMap, setGasSpreadMap] = useState([]); // Map to track gas spread levels
   const intervalIdRef = useRef(null);
+  const [isPaused, setIsPaused] = useState(false);
 
   // Define routes for different algorithm and variant combinations
   const algorithmRoutes = {
@@ -214,22 +217,59 @@ const FloorPlanDesigner = () => {
   const handleStartFireSpread = () => {
     startFireSpread(
       grid,
+      setGrid,
       setTimer,
       setGasSpreadMap,
       fireSpreadInterval,
       intervalIdRef,
       setFireSpreadTimeout
     );
+    setIsPaused(false);
   };
 
   const handleStopFireSpread = () => {
     stopFireSpread(
       grid,
+      setGrid,
       intervalIdRef,
       setFireSpreadTimeout,
       setTimer,
       setGasSpreadMap
     );
+    setIsPaused(false);
+  };
+
+  const handleTogglePause = () => {
+    if (isPaused) {
+      // Resume the simulation
+      resumeFireSpread(
+        grid,
+        setGrid,
+        setTimer,
+        setGasSpreadMap,
+        fireSpreadInterval,
+        intervalIdRef,
+        setFireSpreadTimeout,
+        timer
+      );
+      setIsPaused(false);
+    } else {
+      // Pause the simulation
+      if (pauseFireSpread(intervalIdRef)) {
+        setIsPaused(true);
+      }
+    }
+  };
+
+  const handleResetSimulation = () => {
+    resetSimulation(
+      setGrid,
+      intervalIdRef,
+      setFireSpreadTimeout,
+      setTimer,
+      setGasSpreadMap
+    );
+    setIsPaused(false);
   };
 
   const handleRunSimulation = async () => {
@@ -268,6 +308,7 @@ const FloorPlanDesigner = () => {
     setNextLedLabel(5000);
     setLedCount(0);
     handleStopFireSpread();
+    setIsPaused(false);
   };
 
   return (
@@ -313,6 +354,9 @@ const FloorPlanDesigner = () => {
                     timer={timer}
                     runSimulation={handleRunSimulation}
                     stopFireSpread={handleStopFireSpread}
+                    isPaused={isPaused}
+                    togglePause={handleTogglePause}
+                    resetSimulation={handleResetSimulation}
                   />
                 )}
               </div>

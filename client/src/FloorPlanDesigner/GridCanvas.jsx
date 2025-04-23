@@ -72,8 +72,13 @@ const GridCanvas = ({
   const getCellColor = (value, row, col) => {
     // Check for gas spread first
     const gasSpreadLevel = gasSpreadMap && gasSpreadMap[row] && gasSpreadMap[row][col];
-    if (gasSpreadLevel && gasSpreadLevel > 0 && gasSpreadLevel < 4) {
+    if (gasSpreadLevel && (gasSpreadLevel === 7 || gasSpreadLevel === 8 || gasSpreadLevel === 9)) {
       return getGasSpreadColor(gasSpreadLevel);
+    }
+
+    // Check for fire cells
+    if (value === 4) {
+      return 'red'; // Fire color
     }
 
     // Check which paths contain this cell
@@ -110,7 +115,6 @@ const GridCanvas = ({
     switch (value) {
       case 1: return 'black'; // wall
       case 2: return 'green'; // exit
-      case 4: return 'red'; // fire
       default: return 'white'; // empty
     }
   };

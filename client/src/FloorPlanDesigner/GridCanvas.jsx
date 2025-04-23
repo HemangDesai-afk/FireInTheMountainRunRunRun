@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Stage, Layer, Rect, Text } from 'react-konva';
+import { getGasSpreadColor } from './SimulationUtils';
 
 const GridCanvas = ({
   grid,
@@ -12,7 +13,8 @@ const GridCanvas = ({
   animationSpeed,
   handleMouseDown,
   handleMouseMove,
-  handleMouseUp
+  handleMouseUp,
+  gasSpreadMap
 }) => {
   const GRID_WIDTH = grid[0].length * cellSize;
   const GRID_HEIGHT = grid.length * cellSize;
@@ -68,6 +70,12 @@ const GridCanvas = ({
   };
 
   const getCellColor = (value, row, col) => {
+    // Check for gas spread first
+    const gasSpreadLevel = gasSpreadMap && gasSpreadMap[row] && gasSpreadMap[row][col];
+    if (gasSpreadLevel && gasSpreadLevel > 0 && gasSpreadLevel < 4) {
+      return getGasSpreadColor(gasSpreadLevel);
+    }
+
     // Check which paths contain this cell
     const pathIndices = [];
     paths.forEach((path, index) => {

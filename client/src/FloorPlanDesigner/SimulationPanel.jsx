@@ -10,7 +10,11 @@ const SimulationPanel = ({
   setSelectedVariant,
   animationSpeed,
   setAnimationSpeed,
-  runSimulation
+  fireSpreadInterval,
+  setFireSpreadInterval,
+  timer,
+  runSimulation,
+  stopFireSpread
 }) => (
   <div className="tools-container">
     <div className="tool-buttons">
@@ -80,6 +84,33 @@ const SimulationPanel = ({
           <span>Fast</span>
         </div>
       </div>
+
+      <div className="simulation-speed">
+        <label htmlFor="fire-interval" className="speed-label">
+          Fire Spread Interval (s):
+        </label>
+        <input
+          id="fire-interval"
+          type="number"
+          min="1"
+          value={fireSpreadInterval}
+          onChange={(e) => setFireSpreadInterval(Math.max(1, parseInt(e.target.value) || 1))}
+          className="form-input"
+          style={{ width: '60px', marginLeft: '10px' }}
+        />
+      </div>
+
+      <div className="simulation-timer">
+        <span>Simulation Timer: {timer}s</span>
+      </div>
+
+      <button 
+        onClick={stopFireSpread}
+        className="button button-red rounded"
+        style={{ marginTop: '10px' }}
+      >
+        Stop Simulation
+      </button>
     </div>
   </div>
 );

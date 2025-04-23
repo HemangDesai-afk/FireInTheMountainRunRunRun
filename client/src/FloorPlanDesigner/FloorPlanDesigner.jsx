@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import './FloorPlanDesigner.css';
 import Header from './Header';
 import Navbar from './Navbar';
@@ -7,6 +7,12 @@ import ToolPanel from './ToolPanel';
 import SimulationPanel from './SimulationPanel';
 import GridCanvas from './GridCanvas';
 import ActionButtons from './ActionButtons';
+import { 
+  spreadFire, 
+  startFireSpread, 
+  stopFireSpread, 
+  runSimulation as runSimulationUtil 
+} from './SimulationUtils';
 
 const FloorPlanDesigner = () => {
   const [gridWidth, setGridWidth] = useState(10);
@@ -23,6 +29,11 @@ const FloorPlanDesigner = () => {
   const [animationSpeed, setAnimationSpeed] = useState(500);
   const [selectedAlgorithm, setSelectedAlgorithm] = useState('A*');
   const [selectedVariant, setSelectedVariant] = useState('Plain');
+  const [fireSpreadInterval, setFireSpreadInterval] = useState(1); // Fire spread interval in seconds
+  const [timer, setTimer] = useState(0); // Timer for simulation
+  const [fireSpreadTimeout, setFireSpreadTimeout] = useState(null); // Timeout for fire spread
+  const [gasSpreadMap, setGasSpreadMap] = useState([]); // Map to track gas spread levels
+  const intervalIdRef = useRef(null);
 
   // Define routes for different algorithm and variant combinations
   const algorithmRoutes = {
@@ -87,6 +98,12 @@ const FloorPlanDesigner = () => {
     setBlinkIndices(paths.map(() => -1));
     setIsAnimating(paths.length > 0);
   }, [paths]);
+
+  useEffect(() => {
+    if (grid.length > 0 && grid[0].length > 0) {
+      setGasSpreadMap(Array(grid.length).fill().map(() => Array(grid[0].length).fill(0)));
+    }
+  }, [grid.length, grid[0].length]);
 
   const handleMouseDown = (e, stage) => {
     const pointerPos = stage.getPointerPosition();
@@ -194,62 +211,45 @@ const FloorPlanDesigner = () => {
     }
   };
 
-  const runSimulation = async () => {
-    const hasFireCells = grid.some(row => row.some(cell => cell === 4));
-
-    if (!hasFireCells) {
-      alert('Please place at least one fire cell before running the simulation.');
-      return;
-    }
-
-    try {
-      const exportGrid = grid.map(row =>
-        row.map(cell => {
-          if (typeof cell === 'object' && cell.type === 3) {
-            return { type: cell.type, label: cell.label };
-          }
-          return cell;
-        })
-      );
-
-      const routeUrl = algorithmRoutes[selectedAlgorithm][selectedVariant];
-      console.log(`Making request to: ${routeUrl}`);
-
-      const response = await fetch(routeUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(exportGrid),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to run simulation');
-      }
-
-      const result = await response.json();
-      console.log('Simulation result:', result);
-
-      if (result.result && Array.isArray(result.result)) {
-        const allPaths = result.result
-          .filter(item => item && Array.isArray(item.path))
-          .map(item => item.path);
-
-        setPaths(allPaths);
-
-        if (allPaths.length === 0) {
-          alert('No valid paths found in the simulation result.');
-        } else {
-          alert(`Simulation completed successfully! Found ${allPaths.length} path(s).`);
-        }
-      } else {
-        alert('Unexpected response format from simulation.');
-      }
-    } catch (error) {
-      console.error('Error running simulation:', error);
-      alert(`Error: ${error.message}`);
-    }
+  const handleStartFireSpread = () => {
+    startFireSpread(
+      grid,
+      setTimer,
+      setGasSpreadMap,
+      fireSpreadInterval,
+      intervalIdRef,
+      setFireSpreadTimeout
+    );
   };
+
+  const handleStopFireSpread = () => {
+    stopFireSpread(
+      grid,
+      intervalIdRef,
+      setFireSpreadTimeout,
+      setTimer,
+      setGasSpreadMap
+    );
+  };
+
+  const handleRunSimulation = async () => {
+    await runSimulationUtil(
+      grid,
+      algorithmRoutes,
+      selectedAlgorithm,
+      selectedVariant,
+      setPaths,
+      handleStartFireSpread
+    );
+  };
+
+  useEffect(() => {
+    return () => {
+      if (intervalIdRef.current) {
+        clearInterval(intervalIdRef.current);
+      }
+    };
+  }, []);
 
   const switchMode = (newMode) => {
     setMode(newMode);
@@ -267,6 +267,7 @@ const FloorPlanDesigner = () => {
     setIsAnimating(false);
     setNextLedLabel(5000);
     setLedCount(0);
+    handleStopFireSpread();
   };
 
   return (
@@ -307,7 +308,11 @@ const FloorPlanDesigner = () => {
                     setSelectedVariant={setSelectedVariant}
                     animationSpeed={animationSpeed}
                     setAnimationSpeed={setAnimationSpeed}
-                    runSimulation={runSimulation}
+                    fireSpreadInterval={fireSpreadInterval}
+                    setFireSpreadInterval={setFireSpreadInterval}
+                    timer={timer}
+                    runSimulation={handleRunSimulation}
+                    stopFireSpread={handleStopFireSpread}
                   />
                 )}
               </div>
@@ -329,6 +334,7 @@ const FloorPlanDesigner = () => {
               handleMouseDown={handleMouseDown}
               handleMouseMove={handleMouseMove}
               handleMouseUp={handleMouseUp}
+              gasSpreadMap={gasSpreadMap}
             />
           </div>
         </div>

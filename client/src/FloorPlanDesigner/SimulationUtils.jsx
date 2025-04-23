@@ -10,11 +10,10 @@ let originalGrid = null;
  */
 export const spreadFire = (grid, gasSpreadMap) => {
   const newSpreadMap = gasSpreadMap.map(row => [...row]);
-  const newGrid = grid.map(row => [...row]); // Create a copy of the grid to track new fire cells
-  let hasSpread = false; // Flag to track if fire has spread to new cells
+  const newGrid = grid.map(row => [...row]);
   const directions = [[-1, 0], [1, 0], [0, -1], [0, 1]]; // Up, down, left, right
   
-  // Step 1: Identify all fire cells
+  // Step 1: Identify all fire cells (these stay constant)
   const fireCells = [];
   for (let i = 0; i < grid.length; i++) {
     for (let j = 0; j < grid[i].length; j++) {
@@ -25,73 +24,116 @@ export const spreadFire = (grid, gasSpreadMap) => {
     }
   }
   
-  // Step 2: Process level 7 gas first (directly touching fire)
-  // Check cells that are directly adjacent to fire
-  const level7Cells = new Set(); // Use Set to avoid duplicates
+  // Check if this is the initial spread (no gas cells yet)
+  const isInitialSpread = !gasSpreadMap.some(row => row.some(cell => cell === 7 || cell === 8 || cell === 9));
   
-  for (const [i, j] of fireCells) {
-    for (const [di, dj] of directions) {
-      const ni = i + di;
-      const nj = j + dj;
-      
-      if (ni >= 0 && ni < grid.length && nj >= 0 && nj < grid[0].length && 
-          grid[ni][nj] !== 1 && grid[ni][nj] !== 4) { // Check it's not a wall or fire
-        newSpreadMap[ni][nj] = 7;
-        level7Cells.add(`${ni},${nj}`);
+  if (isInitialSpread) {
+    // Initial gas spread - create the first wave of gas cells
+    
+    // Level 7 - directly adjacent to fire
+    const level7Cells = new Set();
+    for (const [i, j] of fireCells) {
+      for (const [di, dj] of directions) {
+        const ni = i + di;
+        const nj = j + dj;
         
-        // Convert level 7 gas to fire with 40% probability
-        if (gasSpreadMap[ni][nj] === 7 && Math.random() < 0.4) {
-          newGrid[ni][nj] = 4;
-          newSpreadMap[ni][nj] = 4;
-          fireCells.push([ni, nj]);
-          hasSpread = true;
+        if (ni >= 0 && ni < grid.length && nj >= 0 && nj < grid[0].length && 
+            grid[ni][nj] !== 1 && grid[ni][nj] !== 4) { // Not a wall or fire
+          newSpreadMap[ni][nj] = 7;
+          level7Cells.add(`${ni},${nj}`);
         }
       }
     }
-  }
-  
-  // Step 3: Level 8 gas (one cell away from level 7)
-  const level8Cells = new Set();
-  
-  // For each level 7 cell
-  for (const cellKey of level7Cells) {
-    const [i, j] = cellKey.split(',').map(Number);
     
-    for (const [di, dj] of directions) {
-      const ni = i + di;
-      const nj = j + dj;
+    // Level 8 - one cell away from level 7
+    for (const cellKey of level7Cells) {
+      const [i, j] = cellKey.split(',').map(Number);
       
-      // Check it's not already processed, not a wall, and not already level 7 or fire
-      if (ni >= 0 && ni < grid.length && nj >= 0 && nj < grid[0].length && 
-          grid[ni][nj] !== 1 && grid[ni][nj] !== 4 && 
-          newSpreadMap[ni][nj] !== 7 && !level7Cells.has(`${ni},${nj}`)) {
-        newSpreadMap[ni][nj] = 8;
-        level8Cells.add(`${ni},${nj}`);
+      for (const [di, dj] of directions) {
+        const ni = i + di;
+        const nj = j + dj;
+        
+        if (ni >= 0 && ni < grid.length && nj >= 0 && nj < grid[0].length && 
+            grid[ni][nj] !== 1 && grid[ni][nj] !== 4 && 
+            newSpreadMap[ni][nj] !== 7) { // Not already level 7
+          newSpreadMap[ni][nj] = 8;
+        }
       }
+    }
+    
+    // Level 9 - one cell away from level 8
+    for (let i = 0; i < grid.length; i++) {
+      for (let j = 0; j < grid[0].length; j++) {
+        if (newSpreadMap[i][j] === 8) {
+          for (const [di, dj] of directions) {
+            const ni = i + di;
+            const nj = j + dj;
+            
+            if (ni >= 0 && ni < grid.length && nj >= 0 && nj < grid[0].length && 
+                grid[ni][nj] !== 1 && grid[ni][nj] !== 4 && 
+                newSpreadMap[ni][nj] !== 7 && newSpreadMap[ni][nj] !== 8) {
+              newSpreadMap[ni][nj] = 9;
+            }
+          }
+        }
+      }
+    }
+  } else {
+    // Continuing gas spread - propagate the wave outward
+    
+    // Always ensure cells adjacent to fire are level 7
+    for (const [i, j] of fireCells) {
+      for (const [di, dj] of directions) {
+        const ni = i + di;
+        const nj = j + dj;
+        
+        if (ni >= 0 && ni < grid.length && nj >= 0 && nj < grid[0].length && 
+            grid[ni][nj] !== 1 && grid[ni][nj] !== 4) {
+          newSpreadMap[ni][nj] = 7;
+        }
+      }
+    }
+    
+    // Find cells that should be new level 9 (adjacent to current level 9 cells)
+    const nextLevelCells = new Set();
+    
+    // First collect all current level 9 cells
+    for (let i = 0; i < gasSpreadMap.length; i++) {
+      for (let j = 0; j < gasSpreadMap[i].length; j++) {
+        if (gasSpreadMap[i][j] === 9) {
+          for (const [di, dj] of directions) {
+            const ni = i + di;
+            const nj = j + dj;
+            
+            if (ni >= 0 && ni < grid.length && nj >= 0 && nj < grid[0].length && 
+                grid[ni][nj] !== 1 && grid[ni][nj] !== 4 &&
+                gasSpreadMap[ni][nj] === 0) { // Only spread to empty cells
+              nextLevelCells.add(`${ni},${nj}`);
+            }
+          }
+        }
+      }
+    }
+    
+    // Shift gas levels: 8 becomes 7, 9 becomes 8
+    for (let i = 0; i < gasSpreadMap.length; i++) {
+      for (let j = 0; j < gasSpreadMap[i].length; j++) {
+        if (gasSpreadMap[i][j] === 8 && newSpreadMap[i][j] !== 7) { // Skip if already marked as 7 by fire adjacency
+          newSpreadMap[i][j] = 7;
+        } else if (gasSpreadMap[i][j] === 9) {
+          newSpreadMap[i][j] = 8;
+        }
+      }
+    }
+    
+    // Apply new level 9 cells
+    for (const cellKey of nextLevelCells) {
+      const [i, j] = cellKey.split(',').map(Number);
+      newSpreadMap[i][j] = 9;
     }
   }
   
-  // Step 4: Level 9 gas (one cell away from level 8)
-  const level9Cells = new Set();
-  
-  for (const cellKey of level8Cells) {
-    const [i, j] = cellKey.split(',').map(Number);
-    
-    for (const [di, dj] of directions) {
-      const ni = i + di;
-      const nj = j + dj;
-      
-      if (ni >= 0 && ni < grid.length && nj >= 0 && nj < grid[0].length && 
-          grid[ni][nj] !== 1 && grid[ni][nj] !== 4 && 
-          newSpreadMap[ni][nj] !== 7 && newSpreadMap[ni][nj] !== 8 &&
-          !level7Cells.has(`${ni},${nj}`) && !level8Cells.has(`${ni},${nj}`)) {
-        newSpreadMap[ni][nj] = 9;
-        level9Cells.add(`${ni},${nj}`);
-      }
-    }
-  }
-  
-  return { spreadMap: newSpreadMap, updatedGrid: newGrid, hasSpread };
+  return { spreadMap: newSpreadMap, updatedGrid: newGrid, hasSpread: false };
 };
 
 /**

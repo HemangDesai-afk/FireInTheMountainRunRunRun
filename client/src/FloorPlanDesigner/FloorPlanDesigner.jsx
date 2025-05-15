@@ -7,6 +7,7 @@ import ToolPanel from './ToolPanel';
 import SimulationPanel from './SimulationPanel';
 import GridCanvas from './GridCanvas';
 import ActionButtons from './ActionButtons';
+import AlgorithmPanel from './AlgorithmPanel';
 import { 
   startFireSpread, 
   stopFireSpread, 
@@ -37,6 +38,7 @@ const FloorPlanDesigner = () => {
   const [gasSpreadMap, setGasSpreadMap] = useState([]); // Map to track gas spread levels
   const intervalIdRef = useRef(null);
   const [isPaused, setIsPaused] = useState(false);
+  const [selectedAlgorithms, setSelectedAlgorithms] = useState([]);
 
   // Define routes for different algorithm and variant combinations
   const algorithmRoutes = {
@@ -381,6 +383,11 @@ const FloorPlanDesigner = () => {
               gasSpreadMap={gasSpreadMap}
             />
           </div>
+          <AlgorithmPanel 
+            algorithmRoutes={algorithmRoutes} 
+            selectedAlgorithms={selectedAlgorithms} 
+            setSelectedAlgorithms={setSelectedAlgorithms} 
+          />
         </div>
 
         <ActionButtons 

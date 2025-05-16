@@ -1,13 +1,16 @@
-// import React from 'react';
-// import logo from './logo.svg';
 import './App.css';
+import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
 import FloorPlanDesigner from './FloorPlanDesigner/FloorPlanDesigner';
+import ArduinoPanel from './ArduinoPanel/ArduinoPanel';
 
 function App() {
   return (
-      <div>
-        <FloorPlanDesigner />
-      </div>
+    <Router>
+        <Routes>
+          <Route path="/" element={<FloorPlanDesigner />} />
+          <Route path="/arduino" element={<ArduinoPanel />} />
+        </Routes>
+    </Router>
   );
 }
 

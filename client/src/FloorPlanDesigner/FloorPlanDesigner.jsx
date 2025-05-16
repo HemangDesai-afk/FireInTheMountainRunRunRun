@@ -8,6 +8,7 @@ import SimulationPanel from './SimulationPanel';
 import GridCanvas from './GridCanvas';
 import ActionButtons from './ActionButtons';
 import AlgorithmPanel from './AlgorithmPanel';
+import NotificationBar from './NotificationBar'; // Changed from DialogBox
 import { 
   startFireSpread, 
   stopFireSpread, 
@@ -39,6 +40,27 @@ const FloorPlanDesigner = () => {
   const intervalIdRef = useRef(null);
   const [isPaused, setIsPaused] = useState(false);
   const [selectedAlgorithms, setSelectedAlgorithms] = useState([]);
+
+  // Notification state (renamed from dialog)
+  const [notification, setNotification] = useState({
+    isVisible: false,
+    message: '',
+    type: 'success' // 'success' or 'error'
+  });
+
+  // Show notification helper function
+  const showNotification = (message, type = 'success') => {
+    setNotification({
+      isVisible: true,
+      message,
+      type
+    });
+  };
+
+  // Close notification helper function
+  const closeNotification = () => {
+    setNotification(prev => ({ ...prev, isVisible: false }));
+  };
 
   // Define routes for different algorithm and variant combinations
   const algorithmRoutes = {
@@ -181,13 +203,13 @@ const FloorPlanDesigner = () => {
             setIsAnimating(false);
             setNextLedLabel(5000);
             setLedCount(0);
-            alert('Floor plan loaded successfully!');
+            showNotification('Floor plan loaded successfully!', 'success');
           } else {
             throw new Error('Invalid floor plan format');
           }
         } catch (error) {
           console.error('Error loading floor plan:', error);
-          alert('Failed to load floor plan. Please ensure the file is a valid JSON.');
+          showNotification('Failed to load floor plan. Please ensure the file is a valid JSON.', 'error');
         }
       };
       reader.readAsText(file);
@@ -200,7 +222,7 @@ const FloorPlanDesigner = () => {
       if (ledCount === 0 || ledCount === 4) {
         setTool(newTool);
       } else {
-        alert('Please place all 4 LEDs or remove them all before switching tools');
+        showNotification('Please place all 4 LEDs or remove them all before switching tools', 'error');
       }
     } else if (newTool === 'led') {
       setTool('led');
@@ -281,7 +303,8 @@ const FloorPlanDesigner = () => {
       selectedAlgorithm,
       selectedVariant,
       setPaths,
-      handleStartFireSpread
+      handleStartFireSpread,
+      showNotification // Pass the showNotification function
     );
   };
 
@@ -318,6 +341,14 @@ const FloorPlanDesigner = () => {
       <Header />
       <Navbar mode={mode} switchMode={switchMode} />
       
+      {/* Add the notification bar at the top of the container */}
+      <NotificationBar 
+        isVisible={notification.isVisible}
+        message={notification.message}
+        type={notification.type}
+        onClose={closeNotification}
+      />
+      
       <div className="container centered">
         <div className="section">
           <div className="panel">
@@ -344,11 +375,6 @@ const FloorPlanDesigner = () => {
                   <SimulationPanel 
                     tool={tool}
                     setTool={setTool}
-                    algorithmRoutes={algorithmRoutes}
-                    selectedAlgorithm={selectedAlgorithm}
-                    setSelectedAlgorithm={setSelectedAlgorithm}
-                    selectedVariant={selectedVariant}
-                    setSelectedVariant={setSelectedVariant}
                     animationSpeed={animationSpeed}
                     setAnimationSpeed={setAnimationSpeed}
                     fireSpreadInterval={fireSpreadInterval}

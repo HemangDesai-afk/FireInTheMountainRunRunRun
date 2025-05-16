@@ -57,14 +57,15 @@ const AlgorithmPanel = ({ algorithmRoutes, selectedAlgorithms, setSelectedAlgori
     const styleElement = document.createElement('style');
     styleElement.innerHTML = `
       @keyframes jiggle {
-        0% { transform: rotate(0deg); }
-        25% { transform: rotate(-1deg); }
-        50% { transform: rotate(0deg); }
-        75% { transform: rotate(1deg); }
-        100% { transform: rotate(0deg); }
+        0% {
+          transform: translateX(-0.7px);
+        }
+        100% {
+          transform: translateX(0.7px);
+        }
       }
       .algorithm-panel.dragging .algorithm-box:not(.dragging) {
-        animation: jiggle 0.3s infinite;
+        animation: jiggle 0.2s infinite;
       }
     `;
     document.head.appendChild(styleElement);

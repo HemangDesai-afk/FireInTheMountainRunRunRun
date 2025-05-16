@@ -299,12 +299,13 @@ export const runSimulation = async (
   selectedAlgorithm,
   selectedVariant,
   setPaths,
-  startFireSpreadFn
+  startFireSpreadFn,
+  showNotification // Renamed from showDialog
 ) => {
   const hasFireCells = grid.some(row => row.some(cell => cell === 4));
 
   if (!hasFireCells) {
-    alert('Please place at least one fire cell before running the simulation.');
+    showNotification('Please place at least one fire cell before running the simulation.', 'error');
     return;
   }
 
@@ -344,17 +345,17 @@ export const runSimulation = async (
       setPaths(allPaths);
 
       if (allPaths.length === 0) {
-        alert('No valid paths found in the simulation result.');
+        showNotification('No valid paths found in the simulation result.', 'error');
       } else {
-        alert(`Simulation completed successfully! Found ${allPaths.length} path(s).`);
+        showNotification(`Simulation completed successfully! Found ${allPaths.length} path(s).`, 'success');
         startFireSpreadFn(); // Start fire spread after finding paths
       }
     } else {
-      alert('Unexpected response format from simulation.');
+      showNotification('Unexpected response format from simulation.', 'error');
     }
   } catch (error) {
     console.error('Error running simulation:', error);
-    alert(`Error: ${error.message}`);
+    showNotification(`Error: ${error.message}`, 'error');
   }
 };
 

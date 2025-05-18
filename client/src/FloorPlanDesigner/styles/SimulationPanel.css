@@ -1,0 +1,13 @@
+.SimulationPanel_Button{
+  padding: 0.5em; /* Bigger buttons */
+  border: none;
+  border-radius: 50px; /* Fully rounded buttons */
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.3s ease-in-out;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.12);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 0;
+}

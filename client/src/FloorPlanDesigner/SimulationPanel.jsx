@@ -1,4 +1,5 @@
 import React from 'react';
+import './styles/SimulationPanel.css';
 
 const SimulationPanel = ({
   tool,
@@ -15,46 +16,27 @@ const SimulationPanel = ({
   resetSimulation
 }) => (
   <div className="tools-container">
-    <div className="tool-buttons">
+    <div className="tool-buttons" style={{justifyContent: 'space-between', alignItems: 'center', marginTop: '10px'}}>
       <button 
         onClick={() => setTool('fire')} 
-        className={`button rounded ${tool === 'fire' ? 'button-red' : 'button-outline-red'}`}
+        className='SimulationPanel_Button'
+        style={{ backgroundColor: '#ff9061', color: '#0F123F', padding: "1em 5em", fontWeight: '700', border: '1.5px solid #0F123F', borderRadius: '1em'}}
       >
         Fire
       </button>
       
       <button 
         onClick={runSimulation}
-        className="button button-blue rounded"
-        style={{ marginTop: '10px' }}
+        className='SimulationPanel_Button'
+        style={{ backgroundColor: '#f9f1c8', color: '#0F123F', padding: "1em 5em", fontWeight: '700', border: '1.5px solid #0F123F' ,borderRadius: '1em'}}
       >
         Simulate
       </button>
 
-      <div className="simulation-controls" style={{ marginTop: '10px', display: 'flex', gap: '10px', justifyContent: 'center' }}>
-        <button
-          onClick={togglePause}
-          className="button button-yellow rounded"
-        >
-          {isPaused ? 'Resume' : 'Pause'}
-        </button>
-        
-        <button
-          onClick={resetSimulation}
-          className="button button-orange rounded"
-        >
-          Reset
-        </button>
-        
-        <button 
-          onClick={stopFireSpread}
-          className="button button-red rounded"
-        >
-          Stop
-        </button>
-      </div>
+    </div>
 
-      <div className="simulation-speed">
+    <div className='tool-buttons' style={{alignItems: 'center'}}>
+    <div className="simulation-speed">
         <label htmlFor="speed-slider" className="speed-label">
           Simulation Speed:
         </label>
@@ -88,10 +70,39 @@ const SimulationPanel = ({
           style={{ width: '60px', marginLeft: '10px' }}
         />
       </div>
+    </div>
 
-      <div className="simulation-timer">
-        <span>Simulation Timer: {timer}s</span>
+    <div className="simulation-controls" style={{ marginTop: '10px', display: 'flex', justifyContent: 'space-between' }}>
+        <button
+          onClick={togglePause}
+          className='SimulationPanel_Button'
+          style={{ backgroundColor: '#cdffb8', color: '#0F123F', padding: "1em 0.75em", fontWeight: '700', border: '1.5px solid #0F123F' ,borderRadius: '1em', letterSpacing: '0em', fontSize: '0.9em'}}
+
+        >
+          {isPaused ? 'Resume' : 'Pause'}
+        </button>
+        
+        <button
+          onClick={resetSimulation}
+          className='SimulationPanel_Button'
+          style={{ backgroundColor: '#c8caf9', color: '#0F123F', padding: "1em 0.75em", fontWeight: '700', border: '1.5px solid #0F123F' ,borderRadius: '1em', letterSpacing: '0em', fontSize: '0.9em'}}
+
+        >
+          Reset
+        </button>
+        
+        <button 
+          onClick={stopFireSpread}
+          className='SimulationPanel_Button'
+          style={{ backgroundColor: '#f5566b', color: '#0F123F', padding: "1em 0.75em", fontWeight: '700', border: '1.5px solid #0F123F' ,borderRadius: '1em', letterSpacing: '0em', fontSize: '0.9em'}}
+
+        >
+          Stop
+        </button>
       </div>
+
+    <div className="simulation-timer" style={{padding: '0.75em', backgroundColor: '#ffb8c2', color: '#0F123F', border: '1.5px solid #0F123F', borderRadius: '1em'}}>
+      <span >Simulation Timer: {timer}s</span>
     </div>
   </div>
 );

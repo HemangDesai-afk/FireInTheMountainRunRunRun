@@ -17,6 +17,7 @@ import {
   resetSimulation,
   runSimulation as runSimulationUtil
 } from './SimulationUtils';
+import './styles/FloorPlanDesigner_New.css'
 
 const FloorPlanDesigner = () => {
   const [gridWidth, setGridWidth] = useState(10);
@@ -337,9 +338,12 @@ const FloorPlanDesigner = () => {
   };
 
   return (
-    <div className="floor-plan-designer">
+    <>
+    <div style={{display: 'flex'}}>
       <Header />
       <Navbar mode={mode} switchMode={switchMode} />
+    </div>
+    <div className="floor-plan-designer" style={{justifyContent: 'flex-start', alignItems: 'flex-start', backgroundColor:'white', paddingTop: '2em'}}>
       
       {/* Add the notification bar at the top of the container */}
       <NotificationBar 
@@ -349,11 +353,8 @@ const FloorPlanDesigner = () => {
         onClose={closeNotification}
       />
       
-      <div className="container centered">
-        <div className="section">
-          <div className="panel">
-            <div className="card">
-              <div className="card-content">
+        <div className="FloorPlanDesigner_OptionsPanel">
+
                 <GridControls 
                   gridWidth={gridWidth}
                   gridHeight={gridHeight}
@@ -387,13 +388,11 @@ const FloorPlanDesigner = () => {
                     resetSimulation={handleResetSimulation}
                   />
                 )}
-              </div>
-            </div>
-          </div>
+
         </div>
 
-        <div className="section">
-          <div className="canvas-container">
+        <div className="FloorPlanDesigner_GridSection">
+          <div className="FloorPlanDesigner_GridCanvas">
             <GridCanvas 
               grid={grid}
               cellSize={CELL_SIZE}
@@ -408,21 +407,24 @@ const FloorPlanDesigner = () => {
               handleMouseUp={handleMouseUp}
               gasSpreadMap={gasSpreadMap}
             />
-          </div>
-          <AlgorithmPanel 
-            algorithmRoutes={algorithmRoutes} 
-            selectedAlgorithms={selectedAlgorithms} 
-            setSelectedAlgorithms={setSelectedAlgorithms} 
-          />
-        </div>
 
-        <ActionButtons 
+            <AlgorithmPanel 
+              algorithmRoutes={algorithmRoutes} 
+              selectedAlgorithms={selectedAlgorithms} 
+              setSelectedAlgorithms={setSelectedAlgorithms} 
+            />
+          </div>
+
+          <ActionButtons 
           exportFloorPlan={exportFloorPlan}
           resetGrid={resetGrid}
           loadFloorPlan={loadFloorPlan}
-        />
+          />
+        </div>
+
+        
       </div>
-    </div>
+    </>
   );
 };
 

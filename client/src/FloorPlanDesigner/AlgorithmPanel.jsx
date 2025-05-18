@@ -116,7 +116,7 @@ const AlgorithmPanel = ({ algorithmRoutes, selectedAlgorithms, setSelectedAlgori
 
 return (
     <DndProvider backend={HTML5Backend}>
-        <div className={`algorithm-panel ${isDragging ? 'dragging' : ''}`}>
+        <div className={`algorithm-panel ${isDragging ? 'dragging' : ''}`}  style={{backgroundColor: '#0F123F', color:'#E6EDFF'}} >
             {selectedAlgorithms.map((item, index) => (
                 <DraggableAlgorithm
                     key={`${item.algorithm}-${item.variant}`}
@@ -128,7 +128,7 @@ return (
                 />
             ))}
             {isAdding ? (
-                <div className={`add-algorithm-box ${isDragging ? 'jiggle-me' : ''}`}>
+                <div className={`add-algorithm-box ${isDragging ? 'jiggle-me' : ''}`} style={{display: 'flex', flexDirection: 'column', gap: '1em'}}>
                     <select 
                         value={newAlgorithm} 
                         onChange={(e) => setNewAlgorithm(e.target.value)} 
@@ -151,10 +151,10 @@ return (
                                 <option key={variant} value={variant}>{variant}</option>
                             ))}
                     </select>
-                    <button onClick={handleAddAlgorithm} className="button button-green">Add</button>
+                    <button onClick={handleAddAlgorithm} className="button button-green" style={{backgroundColor: '#59f7e5', border: '2px solid #0F123F', borderRadius: '1em', fontWeight: '600'}}>Add</button>
                 </div>
             ) : (
-                <div className={`add-algorithm-placeholder ${isDragging ? 'jiggle-me' : ''}`} onClick={() => setIsAdding(true)}>
+                <div className={`add-algorithm-placeholder ${isDragging ? 'jiggle-me' : ''}`} onClick={() => setIsAdding(true)} style={{backgroundColor: '#0F123F', color:'#E6EDFF'}}>
                     <span>Add Algorithm</span>
                 </div>
             )}

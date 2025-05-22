@@ -22,6 +22,8 @@ import './styles/FloorPlanDesigner_New.css'
 const FloorPlanDesigner = () => {
   const [gridWidth, setGridWidth] = useState(10);
   const [gridHeight, setGridHeight] = useState(10);
+  const [inputGridWidth, setInputGridWidth] = useState(10);
+  const [inputGridHeight, setInputGridHeight] = useState(10);
   const [grid, setGrid] = useState(Array(gridHeight).fill().map(() => Array(gridWidth).fill(0)));
   const [tool, setTool] = useState('wall');
   const [isDrawing, setIsDrawing] = useState(false);
@@ -85,7 +87,10 @@ const FloorPlanDesigner = () => {
 
   const CELL_SIZE = 30;
 
-  const resizeGrid = (newWidth, newHeight) => {
+  const resizeGrid = () => {
+    const newWidth = inputGridWidth;
+    const newHeight = inputGridHeight;
+    
     const newGrid = Array(newHeight).fill().map((_, rowIndex) => {
       return Array(newWidth).fill().map((_, colIndex) => {
         if (rowIndex < grid.length && colIndex < grid[0].length) {
@@ -94,6 +99,9 @@ const FloorPlanDesigner = () => {
         return 0;
       });
     });
+    
+    setGridWidth(newWidth);
+    setGridHeight(newHeight);
     setGrid(newGrid);
   };
 
@@ -200,6 +208,8 @@ const FloorPlanDesigner = () => {
             setGrid(loadedGrid);
             setGridHeight(loadedGrid.length);
             setGridWidth(loadedGrid[0].length);
+            setInputGridHeight(loadedGrid.length);
+            setInputGridWidth(loadedGrid[0].length);
             setPaths([]);
             setBlinkIndices([]);
             setIsAnimating(false);
@@ -417,8 +427,10 @@ const FloorPlanDesigner = () => {
                 <GridControls 
                   gridWidth={gridWidth}
                   gridHeight={gridHeight}
-                  setGridWidth={setGridWidth}
-                  setGridHeight={setGridHeight}
+                  inputGridWidth={inputGridWidth}
+                  inputGridHeight={inputGridHeight}
+                  setInputGridWidth={setInputGridWidth}
+                  setInputGridHeight={setInputGridHeight}
                   resizeGrid={resizeGrid}
                 />
                 

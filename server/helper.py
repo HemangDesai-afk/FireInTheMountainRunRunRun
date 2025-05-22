@@ -70,8 +70,52 @@ def clean_json_data(data):
     Returns:
         Cleaned dictionary/JSON
     """
-    for i in range(len(data)):
-        for j in range(len(data[i])):
-            if isinstance(data[i][j], dict):
-                data[i][j] = 0
-    return data
+    new_data = data.copy()
+    for i in range(len(new_data)):
+        for j in range(len(new_data[i])):
+            if isinstance(new_data[i][j], dict):
+                new_data[i][j] = 0
+    return new_data
+
+def find_led_colours(grid, result):
+    """
+    Finds the colours of LEDs in the grid
+    
+    Args:
+        grid: 2D list representing the grid
+        
+    Returns:
+        Dictionary with LED colour information
+    """
+    print(grid)
+    print()
+    print()
+    print(result)
+    led_locations = {}
+    for i in range(len(grid)):
+        for j in range(len(grid[i])):
+            if isinstance(grid[i][j],dict) and grid[i][j]['label'] in [5000, 5001, 5002, 5003]:
+                    led_locations[grid[i][j]['label']] = [i,j]
+
+    distances = []
+    # Calculate distances from result[0] to each LED location
+    for led_id, location in led_locations.items():
+        dist = ((result[0][0] - location[0]) ** 2 + (result[0][1] - location[1]) ** 2) ** 0.5
+        distances.append((led_id, dist))
+    
+    # Take result[1] and calculate distances to each LED location
+    next_distances = []
+    for led_id, location in led_locations.items():
+        dist = ((result[1][0] - location[0]) ** 2 + (result[1][1] - location[1]) ** 2) ** 0.5
+        next_distances.append((led_id, dist))
+    
+    print(distances, next_distances)
+    # Compare distances to find LEDs where the distance is decreasing
+    closest_leds = []
+    for i in range(len(distances)):
+        if next_distances[i][1] < distances[i][1]:
+            closest_leds.append(next_distances[i][0])
+
+    print("Closest LEDs:", closest_leds)
+
+    return closest_leds

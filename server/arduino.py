@@ -5,7 +5,7 @@ import serial
 import asyncio
 
 class ArduinoInterface:
-    def __init__(self, port='/dev/ttyUSB0', baudrate=9600):
+    def __init__(self, port='/dev/ttyUSB0', baudrate=115200):  # Updated baudrate to match test.py
         self.port = port
         self.baudrate = baudrate
         self.arduino = None
@@ -45,37 +45,64 @@ class ArduinoInterface:
             return
             
         try:
-            # Send command to Arduino to request sensor data
-            self.arduino.write(b'S\n')
-            # Wait for response
-            time.sleep(0.1)
             if self.arduino.in_waiting:
                 response = self.arduino.readline().decode('utf-8').strip()
-                try:
-                    parsed_data = json.loads(response)
-                    self.sensor_data = parsed_data
-                except json.JSONDecodeError:
-                    print(f"Failed to parse Arduino response: {response}")
+                print(response)
+                if response.startswith("FLAME"):
+                    try:
+                        parts = response.split(',')
+                        flame = int(parts[0].split(':')[1])
+                        smoke = int(parts[1].split(':')[1])
+                        self.sensor_data = {
+                            "flame": flame,
+                            "smoke": smoke
+                        }
+                    except (IndexError, ValueError) as e:
+                        print(f"Failed to parse Arduino response: {response}, Error: {e}")
         except Exception as e:
             print(f"Error reading sensors: {e}")
             
-    def control_led(self, led_type, led_number, state):
-        """Control LED state"""
+    def control_led(self, led_index, state):
+        """Control individual LED state"""
+
         if not self.connected or not self.arduino:
             return False
             
         try:
-            # Format: L,<type>,<number>,<state>
-            # type: G for green, R for red
-            # number: 0-3
-            # state: 1 for on, 0 for off
-            led_type_char = 'G' if led_type.lower() == 'green' else 'R'
+            # Format: LEDindex:state\n (as in test.py)
             state_int = 1 if state else 0
-            command = f"L,{led_type_char},{led_number},{state_int}\n"
+            print(f"Sending command: LED{led_index}:{state_int}\n")
+            command = f"LED{led_index}:{state_int}\n"
             self.arduino.write(command.encode())
             return True
         except Exception as e:
             print(f"Error controlling LED: {e}")
+            return False
+    
+    def control_leds_from_list(self, led_list):
+        """Control LEDs from a list of values (subtracting 5000)"""
+        if not self.connected or not self.arduino:
+            return False
+            
+        try:
+            # Turn off all LEDs first
+            for i in range(9):  # Assuming 9 LEDs as in test.py
+                self.control_led(i, False)
+            time.sleep(5)
+            # Turn on specified LEDs
+            red_leds = set(i for i in range(1,9, 2))
+            for led_value in led_list:
+                led_index = (led_value - 5000) * 2
+                red_leds.discard(led_index+1)
+                if 0 <= led_index <= 8:  # Ensure valid LED index
+                    self.control_led(led_index, True)
+            
+            for red_led in red_leds:
+                self.control_led(red_led, True)
+
+            return True
+        except Exception as e:
+            print(f"Error controlling LEDs from list: {e}")
             return False
             
     def start_sensor_reading(self):
@@ -89,7 +116,7 @@ class ArduinoInterface:
         """Background thread to continuously read sensor data"""
         while self.is_running:
             self.read_sensors()
-            time.sleep(0.5)  # Read every 500ms
+            time.sleep(0.1)  # Read more frequently for responsiveness
     
     def process_command(self, data):
         """Process commands from clients"""
@@ -101,12 +128,11 @@ class ArduinoInterface:
                 "data": self.sensor_data
             }
         elif command == 'set_led':
-            led_type = data.get('led_type')
-            led_number = data.get('led_number')
+            led_index = data.get('led_index')
             state = data.get('state')
             
-            if led_type and led_number is not None and state is not None:
-                success = self.control_led(led_type, led_number, state)
+            if led_index is not None and state is not None:
+                success = self.control_led(led_index, state)
                 return {
                     "type": "led_result",
                     "success": success
@@ -115,6 +141,20 @@ class ArduinoInterface:
                 return {
                     "type": "error",
                     "message": "Missing led parameters"
+                }
+        elif command == 'set_leds_from_list':
+            led_list = data.get('led_list', [])
+            
+            if led_list:
+                success = self.control_leds_from_list(led_list)
+                return {
+                    "type": "led_result",
+                    "success": success
+                }
+            else:
+                return {
+                    "type": "error",
+                    "message": "Empty or missing led list"
                 }
         else:
             return {
@@ -132,7 +172,7 @@ class ArduinoInterface:
 # Create a singleton instance to be used by FastAPI
 arduino_interface = None
 
-async def initialize_arduino(port='/dev/ttyACM0'):
+async def initialize_arduino(port='/dev/ttyUSB0'):
     """Initialize the Arduino interface as a singleton"""
     global arduino_interface
     

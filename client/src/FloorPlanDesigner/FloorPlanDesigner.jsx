@@ -52,6 +52,8 @@ const FloorPlanDesigner = () => {
     type: 'success' // 'success' or 'error'
   });
 
+  const [fireCollisionNotification, setFireCollisionNotification] = useState(false);
+
   // Show notification helper function
   const showNotification = (message, type = 'success') => {
     setNotification({
@@ -141,6 +143,26 @@ const FloorPlanDesigner = () => {
       setGasSpreadMap(Array(grid.length).fill().map(() => Array(grid[0].length).fill(0)));
     }
   }, [grid.length, grid[0].length]);
+
+  useEffect(() => {
+    const checkCollision = () => {
+      for (const path of paths) {
+        for (const [row, col] of path) {
+          if (grid[row][col] === 4 || [7, 8, 9].includes(gasSpreadMap[row][col])) { // Fire or gas collision
+            setFireCollisionNotification(true);
+            showNotification(
+              'Fire or gas detected on a path! Recalculation needed.',
+              'error'
+            );
+            handleTogglePause(); // Pause the simulation
+            return;
+          }
+        }
+      }
+    };
+
+    checkCollision();
+  }, [grid, paths, gasSpreadMap]);
 
   const handleMouseDown = (e, stage) => {
     const pointerPos = stage.getPointerPosition();
@@ -320,6 +342,19 @@ const FloorPlanDesigner = () => {
     );
   };
 
+  const recalculatePaths = async () => {
+    await runSimulationUtil(
+      grid,
+      algorithmRoutes,
+      selectedAlgorithm,
+      selectedVariant,
+      setPaths,
+      handleStartFireSpread,
+      showNotification
+    );
+    setFireCollisionNotification(false);
+  };
+
   useEffect(() => {
     return () => {
       if (intervalIdRef.current) {
@@ -384,7 +419,13 @@ const FloorPlanDesigner = () => {
         message={notification.message}
         type={notification.type}
         onClose={closeNotification}
-      />
+      >
+        {fireCollisionNotification && (
+          <button onClick={recalculatePaths} className="recalculate-button">
+            Recalculate Paths
+          </button>
+        )}
+      </NotificationBar>
       
       <div className="FloorPlanDesigner_GridSection" style={{ 
         minWidth: `${(gridWidth * CELL_SIZE) + 400}px`,

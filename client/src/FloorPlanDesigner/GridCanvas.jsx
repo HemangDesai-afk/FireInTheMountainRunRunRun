@@ -72,8 +72,8 @@ const GridCanvas = ({
   const getCellColor = (value, row, col) => {
     // Check for gas spread first
     const gasSpreadLevel = gasSpreadMap && gasSpreadMap[row] && gasSpreadMap[row][col];
-    if (gasSpreadLevel && (gasSpreadLevel === 7 || gasSpreadLevel === 8 || gasSpreadLevel === 9)) {
-      return getGasSpreadColor(gasSpreadLevel);
+    if (gasSpreadLevel && [7, 8, 9].includes(gasSpreadLevel)) {
+      return getGasSpreadColor(gasSpreadLevel); // Use distinct colors for gas levels
     }
 
     // Check for fire cells

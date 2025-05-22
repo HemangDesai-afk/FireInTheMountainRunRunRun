@@ -5,7 +5,7 @@ import serial
 import asyncio
 
 class ArduinoInterface:
-    def __init__(self, port='/dev/ttyACM0', baudrate=9600):
+    def __init__(self, port='/dev/ttyUSB0', baudrate=9600):
         self.port = port
         self.baudrate = baudrate
         self.arduino = None

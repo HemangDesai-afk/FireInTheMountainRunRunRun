@@ -18,74 +18,74 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Store WebSocket connections
-active_connections = set()
+# # Store WebSocket connections
+# active_connections = set()
 
-@app.on_event("startup")
-async def startup_event():
-    """Initialize Arduino connection on startup"""
-    arduino_port = '/dev/ttyACM0'  # Default port, can be made configurable
-    connected = await initialize_arduino(arduino_port)
-    if not connected:
-        print(f"Warning: Failed to connect to Arduino on {arduino_port}")
+# @app.on_event("startup")
+# async def startup_event():
+#     """Initialize Arduino connection on startup"""
+#     arduino_port = '/dev/ttyUSB0'  # Default port, can be made configurable
+#     connected = await initialize_arduino(arduino_port)
+#     if not connected:
+#         print(f"Warning: Failed to connect to Arduino on {arduino_port}")
 
-@app.on_event("shutdown")
-async def shutdown_event():
-    """Stop Arduino interface on shutdown"""
-    arduino = get_arduino_interface()
-    if arduino:
-        arduino.stop()
+# @app.on_event("shutdown")
+# async def shutdown_event():
+#     """Stop Arduino interface on shutdown"""
+#     arduino = get_arduino_interface()
+#     if arduino:
+#         arduino.stop()
 
-@app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket):
-    """WebSocket endpoint for Arduino communication"""
-    await websocket.accept()
-    active_connections.add(websocket)
+# @app.websocket("/ws")
+# async def websocket_endpoint(websocket: WebSocket):
+#     """WebSocket endpoint for Arduino communication"""
+#     await websocket.accept()
+#     active_connections.add(websocket)
     
-    try:
-        arduino = get_arduino_interface()
-        if not arduino or not arduino.connected:
-            await websocket.send_json({
-                "type": "error",
-                "message": "Arduino not connected"
-            })
+#     try:
+#         arduino = get_arduino_interface()
+#         if not arduino or not arduino.connected:
+#             await websocket.send_json({
+#                 "type": "error",
+#                 "message": "Arduino not connected"
+#             })
         
-        # Send initial sensor data
-        await websocket.send_json({
-            "type": "sensor_data",
-            "data": arduino.sensor_data
-        })
+#         # Send initial sensor data
+#         await websocket.send_json({
+#             "type": "sensor_data",
+#             "data": arduino.sensor_data
+#         })
         
-        # Start a background task to broadcast sensor updates
-        broadcast_task = asyncio.create_task(broadcast_sensor_data(websocket))
+#         # Start a background task to broadcast sensor updates
+#         broadcast_task = asyncio.create_task(broadcast_sensor_data(websocket))
         
-        # Handle incoming messages
-        try:
-            while True:
-                message = await websocket.receive_text()
-                try:
-                    data = json.loads(message)
-                    response = arduino.process_command(data)
-                    await websocket.send_json(response)
-                except json.JSONDecodeError:
-                    await websocket.send_json({"error": "Invalid JSON format"})
-        except WebSocketDisconnect:
-            pass
-        finally:
-            broadcast_task.cancel()
-    finally:
-        active_connections.remove(websocket)
+#         # Handle incoming messages
+#         try:
+#             while True:
+#                 message = await websocket.receive_text()
+#                 try:
+#                     data = json.loads(message)
+#                     response = arduino.process_command(data)
+#                     await websocket.send_json(response)
+#                 except json.JSONDecodeError:
+#                     await websocket.send_json({"error": "Invalid JSON format"})
+#         except WebSocketDisconnect:
+#             pass
+#         finally:
+#             broadcast_task.cancel()
+#     finally:
+#         active_connections.remove(websocket)
 
-async def broadcast_sensor_data(websocket: WebSocket):
-    """Periodically send sensor data to client"""
-    arduino = get_arduino_interface()
-    while True:
-        if arduino and arduino.connected:
-            await websocket.send_json({
-                "type": "sensor_update",
-                "data": arduino.sensor_data
-            })
-        await asyncio.sleep(1)  # Update every second
+# async def broadcast_sensor_data(websocket: WebSocket):
+#     """Periodically send sensor data to client"""
+#     arduino = get_arduino_interface()
+#     while True:
+#         if arduino and arduino.connected:
+#             await websocket.send_json({
+#                 "type": "sensor_update",
+#                 "data": arduino.sensor_data
+#             })
+#         await asyncio.sleep(1)  # Update every second
 
 @app.post('/astar/{subroute}')
 async def astar_route(request: Request, subroute: str):

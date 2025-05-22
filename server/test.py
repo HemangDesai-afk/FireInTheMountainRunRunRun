@@ -1,16 +1,30 @@
 import serial
 import time
 
-arduino = serial.Serial(port='/dev/ttyUSB0', baudrate=9600, timeout=1)  # Change 'COM3' accordingly
+# Change 'COM3' to match your Arduino's serial port
+arduino = serial.Serial('/dev/ttyUSB0', 115200, timeout=1)
+time.sleep(2)  # Give Arduino time to reset
 
-def read_sensor():
-    if arduino.in_waiting > 0:
-        data = arduino.readline().decode('utf-8').strip()
-        return data
-    return None
+def send_led_command(index, state):
+    command = f"LED{index}:{1 if state else 0}\n"
+    arduino.write(command.encode())
+
+def set_all_leds(state):
+    for i in range(9):  # LEDs connected from pin 2 to 10 (index 0 to 8)
+        send_led_command(i, state)
 
 while True:
-    value = read_sensor()
-    if value is not None:
-        print("Proximity:", value)
-    time.sleep(0.1)
+    try:
+        line = arduino.readline().decode('utf-8').strip()
+        if line.startswith("FLAME"):
+            parts = line.split(',')
+            flame = int(parts[0].split(':')[1])
+            smoke = int(parts[1].split(':')[1])
+            print(f"Flame: {flame}, Smoke: {smoke}")
+
+            if flame == 0 or smoke == 0:
+                set_all_leds(True)  # Turn ON all LEDs
+            else:
+                set_all_leds(False)  # Turn OFF all LEDs
+    except Exception as e:
+        print("Error:", e)

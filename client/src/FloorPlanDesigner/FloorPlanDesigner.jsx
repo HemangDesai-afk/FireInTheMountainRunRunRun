@@ -41,6 +41,7 @@ const FloorPlanDesigner = () => {
   const intervalIdRef = useRef(null);
   const [isPaused, setIsPaused] = useState(false);
   const [selectedAlgorithms, setSelectedAlgorithms] = useState([]);
+  const [isWideGrid, setIsWideGrid] = useState(false);
 
   // Notification state (renamed from dialog)
   const [notification, setNotification] = useState({
@@ -337,13 +338,35 @@ const FloorPlanDesigner = () => {
     setIsPaused(false);
   };
 
+  const checkGridWidth = () => {
+    const screenWidth = window.innerWidth;
+    const estimatedGridWidth = (gridWidth * CELL_SIZE) + 400; // Grid width + algorithm panel
+    setIsWideGrid(estimatedGridWidth > screenWidth * 0.7); // If grid is > 80% of screen width
+  };
+
+  useEffect(() => {
+    checkGridWidth();
+    
+    // Add resize event listener
+    window.addEventListener('resize', checkGridWidth);
+    
+    // Cleanup
+    return () => window.removeEventListener('resize', checkGridWidth);
+  }, [gridWidth]);
+
   return (
     <>
     <div style={{display: 'flex'}}>
       <Header />
       <Navbar mode={mode} switchMode={switchMode} />
     </div>
-    <div className="floor-plan-designer" style={{justifyContent: 'flex-start', alignItems: 'flex-start', backgroundColor:'white', paddingTop: '2em'}}>
+    <div className="floor-plan-designer" style={{
+      justifyContent: 'flex-start', 
+      alignItems: 'flex-start', 
+      backgroundColor:'white', 
+      paddingTop: '2em',
+      flexDirection: isWideGrid ? 'column' : 'row' // Change direction based on grid width
+    }}>
       
       {/* Add the notification bar at the top of the container */}
       <NotificationBar 
@@ -353,8 +376,44 @@ const FloorPlanDesigner = () => {
         onClose={closeNotification}
       />
       
-        <div className="FloorPlanDesigner_OptionsPanel">
+      <div className="FloorPlanDesigner_GridSection" style={{ 
+        minWidth: `${(gridWidth * CELL_SIZE) + 400}px`,
+        width: isWideGrid ? '100%' : '55%' // Take full width in stacked layout
+      }}>
+          <div className="FloorPlanDesigner_GridCanvas">
+            <GridCanvas 
+              grid={grid}
+              cellSize={CELL_SIZE}
+              paths={paths}
+              blinkIndices={blinkIndices}
+              setBlinkIndices={setBlinkIndices}
+              isAnimating={isAnimating}
+              setIsAnimating={setIsAnimating}
+              animationSpeed={animationSpeed}
+              handleMouseDown={handleMouseDown}
+              handleMouseMove={handleMouseMove}
+              handleMouseUp={handleMouseUp}
+              gasSpreadMap={gasSpreadMap}
+            />
 
+            <AlgorithmPanel 
+              algorithmRoutes={algorithmRoutes} 
+              selectedAlgorithms={selectedAlgorithms} 
+              setSelectedAlgorithms={setSelectedAlgorithms} 
+            />
+          </div>
+
+          <ActionButtons 
+          exportFloorPlan={exportFloorPlan}
+          resetGrid={resetGrid}
+          loadFloorPlan={loadFloorPlan}
+          />
+        </div>
+
+        <div className="FloorPlanDesigner_OptionsPanel" style={{
+          width: '40%', // Take full width in stacked layout
+          margin: isWideGrid ? '1em auto' : '1em' // Center in stacked layout
+        }}>
                 <GridControls 
                   gridWidth={gridWidth}
                   gridHeight={gridHeight}
@@ -388,40 +447,7 @@ const FloorPlanDesigner = () => {
                     resetSimulation={handleResetSimulation}
                   />
                 )}
-
         </div>
-
-        <div className="FloorPlanDesigner_GridSection">
-          <div className="FloorPlanDesigner_GridCanvas">
-            <GridCanvas 
-              grid={grid}
-              cellSize={CELL_SIZE}
-              paths={paths}
-              blinkIndices={blinkIndices}
-              setBlinkIndices={setBlinkIndices}
-              isAnimating={isAnimating}
-              setIsAnimating={setIsAnimating}
-              animationSpeed={animationSpeed}
-              handleMouseDown={handleMouseDown}
-              handleMouseMove={handleMouseMove}
-              handleMouseUp={handleMouseUp}
-              gasSpreadMap={gasSpreadMap}
-            />
-
-            <AlgorithmPanel 
-              algorithmRoutes={algorithmRoutes} 
-              selectedAlgorithms={selectedAlgorithms} 
-              setSelectedAlgorithms={setSelectedAlgorithms} 
-            />
-          </div>
-
-          <ActionButtons 
-          exportFloorPlan={exportFloorPlan}
-          resetGrid={resetGrid}
-          loadFloorPlan={loadFloorPlan}
-          />
-        </div>
-
         
       </div>
     </>

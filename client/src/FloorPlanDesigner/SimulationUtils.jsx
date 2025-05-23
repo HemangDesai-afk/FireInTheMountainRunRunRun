@@ -296,11 +296,12 @@ export const resetSimulation = (
 export const runSimulation = async (
   grid,
   algorithmRoutes,
-  selectedAlgorithm,
-  selectedVariant,
+  selectedAlgorithm, // Keep for backward compatibility
+  selectedVariant, // Keep for backward compatibility
   setPaths,
   startFireSpreadFn,
-  showNotification // Renamed from showDialog
+  showNotification, // Renamed from showDialog
+  selectedAlgorithms = [] // New parameter for multiple algorithms
 ) => {
   const hasFireCells = grid.some(row => row.some(cell => cell === 4));
 
@@ -319,39 +320,76 @@ export const runSimulation = async (
       })
     );
 
-    const routeUrl = algorithmRoutes[selectedAlgorithm][selectedVariant];
-    console.log(`Making request to: ${routeUrl}`);
+    // Use the selectedAlgorithms array if provided and not empty, otherwise fall back to single algorithm
+    const algorithmsToRun = selectedAlgorithms.length > 0 
+      ? selectedAlgorithms 
+      : [{ algorithm: selectedAlgorithm, variant: selectedVariant }];
 
-    const response = await fetch(routeUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(exportGrid),
+    console.log(`Running ${algorithmsToRun.length} algorithm(s)...`);
+    console.log('🚀 Selected algorithms:', algorithmsToRun.map(a => `${a.algorithm} - ${a.variant}`).join(', '));
+    
+    // Make parallel requests for all algorithms
+    const requestPromises = algorithmsToRun.map(async ({ algorithm, variant }) => {
+      const routeUrl = algorithmRoutes[algorithm][variant];
+      console.log(`📍 API REQUEST: ${algorithm} - ${variant} => ${routeUrl}`);
+      
+      const response = await fetch(routeUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(exportGrid),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to run ${algorithm} - ${variant} simulation`);
+      }
+
+      const result = await response.json();
+      console.log(`✅ Response received from: ${routeUrl}`);
+      return {
+        algorithm,
+        variant,
+        result
+      };
     });
 
-    if (!response.ok) {
-      throw new Error('Failed to run simulation');
-    }
+    // Wait for all requests to complete
+    const results = await Promise.all(requestPromises);
+    console.log('All simulation results:', results);
 
-    const result = await response.json();
-    console.log('Simulation result:', result);
+    // Process and combine all paths
+    let allPaths = [];
+    let successCount = 0;
+    let totalPaths = 0;
 
-    if (result.result && Array.isArray(result.result)) {
-      const allPaths = result.result
-        .filter(item => item && Array.isArray(item.path))
-        .map(item => item.path);
-
-      setPaths(allPaths);
-
-      if (allPaths.length === 0) {
-        showNotification('No valid paths found in the simulation result.', 'error');
-      } else {
-        showNotification(`Simulation completed successfully! Found ${allPaths.length} path(s).`, 'success');
-        startFireSpreadFn(); // Start fire spread after finding paths
+    results.forEach(({ algorithm, variant, result }) => {
+      if (result.result && Array.isArray(result.result)) {
+        const algorithmPaths = result.result
+          .filter(item => item && Array.isArray(item.path))
+          .map(item => item.path);
+        
+        if (algorithmPaths.length > 0) {
+          allPaths = [...allPaths, ...algorithmPaths];
+          successCount++;
+          totalPaths += algorithmPaths.length;
+          console.log(`🔹 ${algorithm} - ${variant}: Found ${algorithmPaths.length} path(s)`);
+        } else {
+          console.log(`❌ ${algorithm} - ${variant}: No valid paths found`);
+        }
       }
+    });
+
+    setPaths(allPaths);
+
+    if (allPaths.length === 0) {
+      showNotification('No valid paths found in any of the simulations.', 'error');
     } else {
-      showNotification('Unexpected response format from simulation.', 'error');
+      showNotification(
+        `Simulation completed! ${successCount}/${algorithmsToRun.length} algorithms found paths. Total paths: ${totalPaths}`, 
+        'success'
+      );
+      startFireSpreadFn(); // Start fire spread after finding paths
     }
   } catch (error) {
     console.error('Error running simulation:', error);

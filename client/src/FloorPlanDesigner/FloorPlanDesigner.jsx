@@ -84,6 +84,11 @@ const FloorPlanDesigner = () => {
       'Plain': 'http://localhost:8000/aco/plain',
       'Safest': 'http://localhost:8000/aco/safest',
       'Modified': 'http://localhost:8000/aco/modified'
+    },
+    'GBFS': {
+      'Plain': 'http://localhost:8000/gbfs/plain',
+      'Safest': 'http://localhost:8000/gbfs/safest',
+      'Modified': 'http://localhost:8000/gbfs/modified'
     }
   };
 
@@ -145,23 +150,49 @@ const FloorPlanDesigner = () => {
   }, [grid.length, grid[0].length]);
 
   useEffect(() => {
-    const checkCollision = () => {
+    const checkCollision = async () => {
       for (const path of paths) {
         for (const [row, col] of path) {
           if (grid[row][col] === 4 || [7, 8, 9].includes(gasSpreadMap[row][col])) { // Fire or gas collision
             setFireCollisionNotification(true);
             showNotification(
-              'Fire or gas detected on a path! Recalculation needed.',
-              'error'
+              'Fire or gas detected on a path! Recalculating automatically...',
+              'warning'
             );
             handleTogglePause(); // Pause the simulation
+            
+            // Automatically recalculate paths
+            console.log("Automatically recalculating paths after collision...");
+            await runSimulationUtil(
+              grid,
+              algorithmRoutes,
+              selectedAlgorithm,
+              selectedVariant,
+              setPaths,
+              () => {}, // Don't start fire spread as we'll resume it
+              showNotification,
+              selectedAlgorithms
+            );
+            
+            setFireCollisionNotification(false);
+            
+            // Resume the simulation after a short delay
+            setTimeout(() => {
+              if (isPaused) {
+                handleTogglePause(); // Resume the simulation
+                showNotification('Paths recalculated and simulation resumed', 'success');
+              }
+            }, 1000);
+            
             return;
           }
         }
       }
     };
-
-    checkCollision();
+    
+    if (paths.length > 0 && grid.length > 0) {
+      checkCollision();
+    }
   }, [grid, paths, gasSpreadMap]);
 
   const handleMouseDown = (e, stage) => {
@@ -338,11 +369,18 @@ const FloorPlanDesigner = () => {
       selectedVariant,
       setPaths,
       handleStartFireSpread,
-      showNotification // Pass the showNotification function
+      showNotification, // Pass the showNotification function
+      selectedAlgorithms // Pass the selected algorithms array
     );
   };
 
   const recalculatePaths = async () => {
+    console.log("Recalculating paths...");
+    console.log("Recalculating paths...");
+    console.log("Recalculating paths...");
+    console.log("Recalculating paths...");
+    console.log("Recalculating paths...");
+
     await runSimulationUtil(
       grid,
       algorithmRoutes,
@@ -350,7 +388,8 @@ const FloorPlanDesigner = () => {
       selectedVariant,
       setPaths,
       handleStartFireSpread,
-      showNotification
+      showNotification,
+      selectedAlgorithms // Pass the selected algorithms array here as well
     );
     setFireCollisionNotification(false);
   };

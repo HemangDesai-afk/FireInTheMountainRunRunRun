@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 import json
 import uvicorn
 import asyncio
-from algorithms import run_astar, run_astar_safest, run_aco
+from algorithms import run_astar, run_astar_safest, run_aco, run_aco_safest, compute_fire_heatmap, run_gbfs
 from helper import find_led_clusters, clean_json_data, find_led_colours
 from arduino import initialize_arduino, get_arduino_interface
 import copy
@@ -148,35 +148,46 @@ async def astar_route(request: Request, subroute: str):
 @app.post('/dijkstra/{subroute}')
 async def astar_safest_route(request: Request, subroute: str):
     """
-    Route for safest path using A* algorithm
+    Route for A* algorithm pathfinding
     """
     if subroute not in ["plain", "safest", "modified"]:
         return JSONResponse(
             status_code=400,
             content={"message": "Invalid subroute. Use 'plain', 'safest', or 'modified'."}
         )
-    if subroute == "plain":
-        pass
-    elif subroute == "safest":
-        pass
-    else:
-        pass
-    
+        
     try:
         data = await request.json()
-        data = clean_json_data(data)
+        start_positions = find_led_clusters(data)
         if not data:
             raise HTTPException(status_code=400, detail="No JSON data provided")
-        
+        data = clean_json_data(data)
         # Get starting positions from LED clusters
-        start_positions = find_led_clusters(data)
-        
-        # Run safest A* algorithm with starting positions
-        result = [run_astar_safest(data, i) for i in start_positions]
-        print("A* safest result:", result)
-        return {"result": result}
+        print("Starting positions:", start_positions)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        print("Error:", str(e))
+        raise HTTPException(status_code=400, detail = str(e))
+    
+    if subroute == "plain":
+        try:            
+            # Run A* algorithm with starting positions
+            result = [run_astar(data, i[1]) for i in start_positions]
+            print("A* result:", result)
+            return {"result": result}
+        except Exception as e:
+            print("Error:", str(e))
+            raise HTTPException(status_code=400, detail=str(e))
+    elif subroute == "safest":
+        try:            
+            # Run A* algorithm with starting positions
+            result = [run_astar_safest(data, i[1]) for i in start_positions]
+            print("A* result:", result)
+            return {"result": result}
+        except Exception as e:
+            print("Error:", str(e))
+            raise HTTPException(status_code=400, detail=str(e))
+    else:
+        pass
 
 @app.post('/aco/{subroute}')
 async def aco_route(request: Request, subroute: str):
@@ -188,13 +199,59 @@ async def aco_route(request: Request, subroute: str):
             status_code=400,
             content={"message": "Invalid subroute. Use 'plain', 'safest', or 'modified'."}
         )
+        
+    try:
+        data = await request.json()
+        print()
+        print(data)
+        print()
+        start_positions = find_led_clusters(data)
+        if not data:
+            raise HTTPException(status_code=400, detail="No JSON data provided")
+        data = clean_json_data(data)
+        # Get starting positions from LED clusters
+        print("Starting positions:", start_positions)
+    except Exception as e:
+        print("Error:", str(e))
+        raise HTTPException(status_code=400, detail = (e))
     
     if subroute == "plain":
-        pass
+        try:
+            print("\n\n\nPlain: \n\n")
+            # Run ACO algorithm with starting positions
+            result = [run_aco(data, i[1]) for i in start_positions]
+            print("ACO result:", result)
+            return {"result": result}
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=(e))
+    
     elif subroute == "safest":
-        pass
+        try:
+            # Run ACO algorithm with starting positions
+            result = [run_aco_safest(data, i[1]) for i in start_positions]
+            print("ACO result:", result)
+            return {"result": result}
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=(e))
+    
     else:
-        pass
+        try:
+            heatmap = compute_fire_heatmap(data)
+            result = [run_aco(data, i[1], heatmap=heatmap) for i in start_positions]
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=(e))
+
+@app.post('/gbfs/{subroute}')
+async def gbfs_route(request: Request, subroute: str):
+    """
+    Route for Greedy Best-First Search algorithm
+    """
+    if subroute not in ["plain"]:
+        return JSONResponse(
+            status_code=400,
+            content={"message": "Invalid subroute. Use 'plain'."}
+        )
+        
     try:
         data = await request.json()
         data = clean_json_data(data)
@@ -203,13 +260,17 @@ async def aco_route(request: Request, subroute: str):
         
         # Get starting positions from LED clusters
         start_positions = find_led_clusters(data)
-        
-        # Run ACO algorithm with starting positions
-        result = [run_aco(data, i) for i in start_positions]
-        print("ACO result:", result)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=e)
+    
+    try:        
+        # Run GBFS algorithm with starting positions
+        result = [run_gbfs(data, i[1]) for i in start_positions]
+        print("GBFS result:", result)
         return {"result": result}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=e)
+    
 
 if __name__ == '__main__':
     # Run with Uvicorn directly

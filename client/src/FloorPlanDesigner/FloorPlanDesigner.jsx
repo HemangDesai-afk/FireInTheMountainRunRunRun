@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import './FloorPlanDesigner.css';
 import Header from './Header';
 import Navbar from './Navbar';
 import GridControls from './GridControls';
@@ -9,15 +8,15 @@ import GridCanvas from './GridCanvas';
 import ActionButtons from './ActionButtons';
 import AlgorithmPanel from './AlgorithmPanel';
 import NotificationBar from './NotificationBar'; // Changed from DialogBox
-import { 
-  startFireSpread, 
-  stopFireSpread, 
+import {
+  startFireSpread,
+  stopFireSpread,
   pauseFireSpread,
   resumeFireSpread,
   resetSimulation,
   runSimulation as runSimulationUtil
 } from './SimulationUtils';
-import './styles/FloorPlanDesigner_New.css'
+// Removed imports for FloorPlanDesigner.css and FloorPlanDesigner_New.css as styles will be handled by Tailwind
 
 const FloorPlanDesigner = () => {
   const [gridWidth, setGridWidth] = useState(10);
@@ -400,39 +399,24 @@ const FloorPlanDesigner = () => {
   }, [gridWidth]);
 
   return (
-    <>
-    <div style={{display: 'flex'}}>
-      <Header />
-      <Navbar mode={mode} switchMode={switchMode} />
-    </div>
-    <div className="floor-plan-designer" style={{
-      justifyContent: 'flex-start', 
-      alignItems: 'flex-start', 
-      backgroundColor:'white', 
-      paddingTop: '2em',
-      flexDirection: isWideGrid ? 'column' : 'row' // Change direction based on grid width
-    }}>
-      
-      {/* Add the notification bar at the top of the container */}
-      <NotificationBar 
-        isVisible={notification.isVisible}
-        message={notification.message}
-        type={notification.type}
-        onClose={closeNotification}
+    <div className="flex flex-col min-h-screen bg-gray-100 font-sans">
+      {/* Header and Navbar Container */}
+      <div className="bg-gray-800"> {/* Assuming Header and Navbar might have dark backgrounds */}
+        <Header />
+        <Navbar mode={mode} switchMode={switchMode} />
+      </div>
+
+      {/* Main Content Area */}
+      <div 
+        className={`flex flex-1 p-4 ${isWideGrid ? 'flex-col space-y-4 items-center' : 'flex-row space-x-4'}`}
       >
-        {fireCollisionNotification && (
-          <button onClick={recalculatePaths} className="recalculate-button">
-            Recalculate Paths
-          </button>
-        )}
-      </NotificationBar>
-      
-      <div className="FloorPlanDesigner_GridSection" style={{ 
-        minWidth: `${(gridWidth * CELL_SIZE) + 400}px`,
-        width: isWideGrid ? '100%' : '55%' // Take full width in stacked layout
-      }}>
-          <div className="FloorPlanDesigner_GridCanvas">
-            <GridCanvas 
+        {/* Left/Top Section: Grid, Algorithms, Actions */}
+        <div 
+          className={`flex flex-col space-y-4 ${isWideGrid ? 'w-full items-center' : 'w-3/5'}`} // Adjusted width proportions
+          style={{ minWidth: isWideGrid ? '100%' : `${(gridWidth * CELL_SIZE) + (2 * 16) + 250 + 20}px` }} // p-4 on parent, algo panel width, space
+        >
+          <div className={`flex ${isWideGrid ? 'flex-col items-center space-y-4' : 'flex-row space-x-4'}`}>
+            <GridCanvas
               grid={grid}
               cellSize={CELL_SIZE}
               paths={paths}
@@ -446,64 +430,84 @@ const FloorPlanDesigner = () => {
               handleMouseUp={handleMouseUp}
               gasSpreadMap={gasSpreadMap}
             />
-
-            <AlgorithmPanel 
-              algorithmRoutes={algorithmRoutes} 
-              selectedAlgorithms={selectedAlgorithms} 
-              setSelectedAlgorithms={setSelectedAlgorithms} 
-            />
+            {/* AlgorithmPanel can be wide, ensure it doesn't overflow excessively or stacks appropriately */}
+            <div className={isWideGrid ? 'w-full max-w-md' : 'w-auto'}> {/* Constrain width in wide mode */}
+              <AlgorithmPanel
+                algorithmRoutes={algorithmRoutes}
+                selectedAlgorithms={selectedAlgorithms}
+                setSelectedAlgorithms={setSelectedAlgorithms}
+              />
+            </div>
           </div>
-
-          <ActionButtons 
-          exportFloorPlan={exportFloorPlan}
-          resetGrid={resetGrid}
-          loadFloorPlan={loadFloorPlan}
+          <ActionButtons
+            exportFloorPlan={exportFloorPlan}
+            resetGrid={resetGrid}
+            loadFloorPlan={loadFloorPlan}
           />
         </div>
 
-        <div className="FloorPlanDesigner_OptionsPanel" style={{
-          width: '40%', // Take full width in stacked layout
-          margin: isWideGrid ? '1em auto' : '1em' // Center in stacked layout
-        }}>
-                <GridControls 
-                  gridWidth={gridWidth}
-                  gridHeight={gridHeight}
-                  inputGridWidth={inputGridWidth}
-                  inputGridHeight={inputGridHeight}
-                  setInputGridWidth={setInputGridWidth}
-                  setInputGridHeight={setInputGridHeight}
-                  resizeGrid={resizeGrid}
-                />
-                
-                {mode === 'plan' ? (
-                  <ToolPanel 
-                    mode={mode}
-                    tool={tool}
-                    handleToolChange={handleToolChange}
-                    ledCount={ledCount}
-                    nextLedLabel={nextLedLabel}
-                    resetLedPlacement={resetLedPlacement}
-                  />
-                ) : (
-                  <SimulationPanel 
-                    tool={tool}
-                    setTool={setTool}
-                    animationSpeed={animationSpeed}
-                    setAnimationSpeed={setAnimationSpeed}
-                    fireSpreadInterval={fireSpreadInterval}
-                    setFireSpreadInterval={setFireSpreadInterval}
-                    timer={timer}
-                    runSimulation={handleRunSimulation}
-                    stopFireSpread={handleStopFireSpread}
-                    isPaused={isPaused}
-                    togglePause={handleTogglePause}
-                    resetSimulation={handleResetSimulation}
-                  />
-                )}
+        {/* Right/Bottom Section: Controls, Tools/Simulation */}
+        <div className={`flex flex-col space-y-4 ${isWideGrid ? 'w-full items-center' : 'w-2/5'}`}> {/* Adjusted width proportions */}
+          <div className={`p-4 bg-white rounded-lg shadow ${isWideGrid ? 'w-full max-w-md' : ''}`}>
+            <GridControls
+              gridWidth={gridWidth}
+              gridHeight={gridHeight}
+              inputGridWidth={inputGridWidth}
+              inputGridHeight={inputGridHeight}
+              setInputGridWidth={setInputGridWidth}
+              setInputGridHeight={setInputGridHeight}
+              resizeGrid={resizeGrid}
+            />
+          </div>
+          
+          <div className={`p-4 bg-white rounded-lg shadow ${isWideGrid ? 'w-full max-w-md' : ''}`}>
+            {mode === 'plan' ? (
+              <ToolPanel
+                mode={mode}
+                tool={tool}
+                handleToolChange={handleToolChange}
+                ledCount={ledCount}
+                nextLedLabel={nextLedLabel}
+                resetLedPlacement={resetLedPlacement}
+              />
+            ) : (
+              <SimulationPanel
+                tool={tool}
+                setTool={setTool}
+                animationSpeed={animationSpeed}
+                setAnimationSpeed={setAnimationSpeed}
+                fireSpreadInterval={fireSpreadInterval}
+                setFireSpreadInterval={setFireSpreadInterval}
+                timer={timer}
+                runSimulation={handleRunSimulation}
+                stopFireSpread={handleStopFireSpread}
+                isPaused={isPaused}
+                togglePause={handleTogglePause}
+                resetSimulation={handleResetSimulation}
+              />
+            )}
+          </div>
         </div>
-        
       </div>
-    </>
+
+      {/* Notification Bar - Positioned at the bottom of the viewport */}
+      <NotificationBar
+        isVisible={notification.isVisible}
+        message={notification.message}
+        type={notification.type}
+        onClose={closeNotification}
+      >
+        {fireCollisionNotification && (
+          <button 
+            onClick={recalculatePaths} 
+            // Added Tailwind classes for the recalculate button
+            className="mt-2 px-3 py-1.5 bg-yellow-500 text-white text-xs font-semibold rounded-md hover:bg-yellow-600 focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:ring-opacity-75"
+          >
+            Recalculate Paths
+          </button>
+        )}
+      </NotificationBar>
+    </div>
   );
 };
 

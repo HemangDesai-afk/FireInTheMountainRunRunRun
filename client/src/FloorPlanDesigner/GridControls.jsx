@@ -1,31 +1,30 @@
 import React from 'react';
 
 const GridControls = ({ gridWidth, gridHeight, inputGridWidth, inputGridHeight, setInputGridWidth, setInputGridHeight, resizeGrid }) => (
-  <div className="form-row" style={{display: 'flex', flexWrap: 'nowrap'}}>
-    <label className="form-group">
-      <span className="form-label" style={{color:"black"}}>Width:</span>
+  <div className="flex flex-nowrap items-center space-x-4">
+    <label className="flex items-center space-x-2">
+      <span className="text-sm font-medium text-gray-700">Width:</span>
       <input
         type="number"
         min="1"
         value={inputGridWidth}
         onChange={(e) => setInputGridWidth(Math.max(1, parseInt(e.target.value) || 1))}
-        className="form-input"
+        className="block w-20 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
       />
     </label>
-    <label className="form-group">
-      <span className="form-label" style={{color:"black"}}>Height:</span>
+    <label className="flex items-center space-x-2">
+      <span className="text-sm font-medium text-gray-700">Height:</span>
       <input
         type="number"
         min="1"
         value={inputGridHeight}
         onChange={(e) => setInputGridHeight(Math.max(1, parseInt(e.target.value) || 1))}
-        className="form-input"
+        className="block w-20 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
       />
     </label>
-    <button 
+    <button
       onClick={resizeGrid}
-      className="button button-outline-blue rounded"
-      style={{backgroundColor:'#bdf4ff', color:'#0F123F', border: '2px solid #0F123F', fontWeight: '600'}}
+      className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
     >
       Apply
     </button>

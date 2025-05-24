@@ -120,41 +120,43 @@ const GridCanvas = ({
   };
 
   return (
-    <Stage 
-      width={GRID_WIDTH} 
-      height={GRID_HEIGHT} 
-      onMouseDown={(e) => handleMouseDown(e, e.target.getStage())}
-      onMouseMove={(e) => handleMouseMove(e, e.target.getStage())}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
-      style={{ backgroundColor: '#f8f9fa' }}
-    >
-      <Layer>
-        {grid.map((row, y) =>
-          row.map((cell, x) => (
-            <React.Fragment key={`${y}-${x}`}>
-              <Rect
-                x={x * cellSize}
-                y={y * cellSize}
-                width={cellSize}
-                height={cellSize}
-                fill={getCellColor(cell, y, x)}
-                stroke="gray"
-              />
-              {typeof cell === 'object' && cell.type === 3 && (
-                <Text
-                  x={x * cellSize + 2}
-                  y={y * cellSize + 10}
-                  text={cell.label.toString()}
-                  fontSize={10}
-                  fill="white"
+    <div className="p-1 bg-gray-200 rounded-md shadow-inner">
+      <Stage
+        width={GRID_WIDTH}
+        height={GRID_HEIGHT}
+        onMouseDown={(e) => handleMouseDown(e, e.target.getStage())}
+        onMouseMove={(e) => handleMouseMove(e, e.target.getStage())}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+      // Removed inline style: style={{ backgroundColor: '#f8f9fa' }}
+      >
+        <Layer>
+          {grid.map((row, y) =>
+            row.map((cell, x) => (
+              <React.Fragment key={`${y}-${x}`}>
+                <Rect
+                  x={x * cellSize}
+                  y={y * cellSize}
+                  width={cellSize}
+                  height={cellSize}
+                  fill={getCellColor(cell, y, x)}
+                  stroke="gray"
                 />
-              )}
-            </React.Fragment>
-          ))
-        )}
-      </Layer>
-    </Stage>
+                {typeof cell === 'object' && cell.type === 3 && (
+                  <Text
+                    x={x * cellSize + 2}
+                    y={y * cellSize + 10}
+                    text={cell.label.toString()}
+                    fontSize={10}
+                    fill="white"
+                  />
+                )}
+              </React.Fragment>
+            ))
+          )}
+        </Layer>
+      </Stage>
+    </div>
   );
 };
 

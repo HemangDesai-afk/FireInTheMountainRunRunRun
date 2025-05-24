@@ -1,66 +1,27 @@
 import React from 'react';
 
 const Navbar = ({ mode, switchMode }) => (
-  <nav className="navbar" style={{ border: 'none', margin: '0', paddingTop: '1em', backgroundColor: 'black' }}>
-    <div className="container" style={{ margin: '0', padding: '1em 0' }}>
-      <div
-        className="tabs-container"
-        style={{
-          position: 'relative',
-          display: 'inline-block',
-          background: '#0F123F',
-          borderRadius: '1em',
-          padding: '0.2em',
-          overflow: 'hidden',
-        }}
-      >
+  <nav className="bg-black p-4">
+    <div className="mx-auto flex justify-center">
+      <div className="relative inline-block bg-gray-800 rounded-lg p-1 overflow-hidden">
         <div
-          className="slider"
-          style={{
-            position: 'absolute',
-            top: '0',
-            left: mode === 'plan' ? '0' : '50%',
-            width: mode=== 'plan' ? '40%' : '60%',
-            height: '100%',
-            backgroundColor: 'white',
-            borderRadius: '1em',
-            transition: 'left 0.3s ease',
-          }}
+          className={`absolute top-0 h-full bg-white rounded-lg transition-all duration-300 ease-in-out ${
+            mode === 'plan' ? 'left-0 w-2/5' : 'left-1/2 w-3/5'
+          }`}
         ></div>
         <button
           onClick={() => switchMode('plan')}
-          className={`tab-button ${mode === 'plan' ? 'active' : ''}`}
-          style={{
-            position: 'relative',
-            zIndex: '1',
-            border: 'none',
-            margin: '0',
-            padding: '0.5em 1em',
-            fontSize: '1.5em',
-            backgroundColor: 'transparent',
-            borderRadius: '1em',
-            color: mode === 'plan' ? 'black' : 'white',
-            transition: 'color 0.3s ease',
-          }}
+          className={`relative z-10 border-none m-0 py-2 px-4 text-lg bg-transparent rounded-lg transition-colors duration-300 ease-in-out ${
+            mode === 'plan' ? 'text-black' : 'text-white'
+          }`}
         >
           Plan
         </button>
         <button
           onClick={() => switchMode('simulate')}
-          className={`tab-button ${mode === 'simulate' ? 'active' : ''}`}
-          style={{
-            position: 'relative',
-            zIndex: '1',
-            border: 'none',
-            margin: '0',
-            padding: '0.5em 1em',
-            paddingLeft: '2.5em',
-            fontSize: '1.5em',
-            backgroundColor: 'transparent',
-            borderRadius: '1em',
-            color: mode === 'simulate' ? 'black' : 'white',
-            transition: 'color 0.3s ease',
-          }}
+          className={`relative z-10 border-none m-0 py-2 px-6 text-lg bg-transparent rounded-lg transition-colors duration-300 ease-in-out ${
+            mode === 'simulate' ? 'text-black' : 'text-white'
+          }`}
         >
           Simulate
         </button>

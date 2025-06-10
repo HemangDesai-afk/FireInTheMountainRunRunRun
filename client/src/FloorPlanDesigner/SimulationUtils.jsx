@@ -6,9 +6,104 @@
 let originalGrid = null;
 
 /**
+ * Detects if gas spread overlaps with evacuation paths
+ */
+const detectGasPathOverlap = (gasSpreadMap, paths) => {
+  if (!paths || paths.length === 0) return false;
+  
+  for (const path of paths) {
+    for (const [row, col] of path) {
+      if (gasSpreadMap[row] && gasSpreadMap[row][col] && 
+          (gasSpreadMap[row][col] === 7 || gasSpreadMap[row][col] === 8 || gasSpreadMap[row][col] === 9)) {
+        return true;
+      }
+    }
+  }
+  return false;
+};
+
+/**
+ * Sends grid to backend for path recalculation
+ */
+const requestPathRecalculation = async (grid, gasSpreadMap, algorithmRoutes, selectedAlgorithms = []) => {
+  try {
+    console.log('🔄 Requesting path recalculation due to gas-path overlap');
+    console.log('📊 Current gas spread map:', gasSpreadMap);
+    
+    // Create combined grid with gas spread information
+    const combinedGrid = grid.map((row, i) =>
+      row.map((cell, j) => {
+        if (gasSpreadMap[i][j] && gasSpreadMap[i][j] > 0 && gasSpreadMap[i][j] !== 4) {
+          return gasSpreadMap[i][j]; // Use gas spread level
+        }
+        if (typeof cell === 'object' && cell.type === 3) {
+          return { type: cell.type, label: cell.label };
+        }
+        return cell;
+      })
+    );
+
+    // Use default algorithms if none specified
+    const algorithmsToRun = selectedAlgorithms.length > 0 
+      ? selectedAlgorithms 
+      : [{ algorithm: 'dijkstra', variant: 'standard' }];
+
+    console.log('🚀 Recalculating paths for algorithms:', algorithmsToRun.map(a => `${a.algorithm} - ${a.variant}`).join(', '));
+    
+    // Make parallel requests for all algorithms
+    const requestPromises = algorithmsToRun.map(async ({ algorithm, variant }) => {
+      const routeUrl = algorithmRoutes[algorithm][variant];
+      console.log(`📍 RECALCULATION REQUEST: ${algorithm} - ${variant} => ${routeUrl}`);
+      
+      const response = await fetch(routeUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(combinedGrid),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to recalculate ${algorithm} - ${variant} paths`);
+      }
+
+      const result = await response.json();
+      console.log(`✅ Recalculation response received from: ${routeUrl}`);
+      return {
+        algorithm,
+        variant,
+        result
+      };
+    });
+
+    const results = await Promise.all(requestPromises);
+    
+    // Process and combine all paths
+    let allPaths = [];
+    results.forEach(({ algorithm, variant, result }) => {
+      if (result.result && Array.isArray(result.result)) {
+        const algorithmPaths = result.result
+          .filter(item => item && Array.isArray(item.path))
+          .map(item => item.path);
+        
+        if (algorithmPaths.length > 0) {
+          allPaths = [...allPaths, ...algorithmPaths];
+          console.log(`🔹 ${algorithm} - ${variant}: Recalculated ${algorithmPaths.length} path(s)`);
+        }
+      }
+    });
+
+    return allPaths;
+  } catch (error) {
+    console.error('❌ Error during path recalculation:', error);
+    return null;
+  }
+};
+
+/**
  * Calculates and updates the gas spread map around fire cells
  */
-export const spreadFire = (grid, gasSpreadMap) => {
+export const spreadFire = (grid, gasSpreadMap, paths = [], algorithmRoutes = {}, selectedAlgorithms = [], setPaths = null) => {
   const newSpreadMap = gasSpreadMap.map(row => [...row]);
   const newGrid = grid.map(row => [...row]);
   const directions = [[-1, 0], [1, 0], [0, -1], [0, 1]]; // Up, down, left, right
@@ -133,6 +228,30 @@ export const spreadFire = (grid, gasSpreadMap) => {
     }
   }
   
+  // After calculating the new spread map, check for overlap
+  const hasOverlap = detectGasPathOverlap(newSpreadMap, paths);
+  
+  if (hasOverlap) {
+    console.log('🚨 Gas spread detected overlapping with evacuation paths!');
+    console.log('📊 New spread map requiring recalculation:', newSpreadMap);
+    
+    // Trigger path recalculation asynchronously
+    if (setPaths && algorithmRoutes && Object.keys(algorithmRoutes).length > 0) {
+      requestPathRecalculation(grid, newSpreadMap, algorithmRoutes, selectedAlgorithms)
+        .then(newPaths => {
+          if (newPaths && newPaths.length > 0) {
+            console.log('✅ Paths successfully recalculated:', newPaths.length, 'new paths found');
+            setPaths(newPaths);
+          } else {
+            console.log('⚠️ No alternative paths found during recalculation');
+          }
+        })
+        .catch(error => {
+          console.error('❌ Failed to recalculate paths:', error);
+        });
+    }
+  }
+  
   return { spreadMap: newSpreadMap, updatedGrid: newGrid, hasSpread: false };
 };
 
@@ -146,7 +265,11 @@ export const startFireSpread = (
   setGasSpreadMap, 
   fireSpreadInterval, 
   intervalIdRef, 
-  setFireSpreadTimeout
+  setFireSpreadTimeout,
+  paths = [],
+  algorithmRoutes = {},
+  selectedAlgorithms = [],
+  setPaths = null
 ) => {
   // Store the original grid for reset functionality
   if (!originalGrid) {
@@ -171,8 +294,15 @@ export const startFireSpread = (
     
     // Get latest gas spread
     setGasSpreadMap(currentMap => {
-      // Get spread calculation based on current state
-      const { spreadMap, updatedGrid, hasSpread } = spreadFire(currentGrid, currentMap);
+      // Get spread calculation based on current state with overlap detection
+      const { spreadMap, updatedGrid, hasSpread } = spreadFire(
+        currentGrid, 
+        currentMap, 
+        paths, 
+        algorithmRoutes, 
+        selectedAlgorithms, 
+        setPaths
+      );
       
       // Update the working grid reference if fire has spread
       if (hasSpread) {
@@ -211,7 +341,11 @@ export const resumeFireSpread = (
   fireSpreadInterval,
   intervalIdRef,
   setFireSpreadTimeout,
-  currentTimer
+  currentTimer,
+  paths = [],
+  algorithmRoutes = {},
+  selectedAlgorithms = [],
+  setPaths = null
 ) => {
   if (!intervalIdRef.current) {
     // Create a grid reference that will be updated as fire spreads
@@ -222,9 +356,16 @@ export const resumeFireSpread = (
       // Update timer
       setTimer(prevTimer => prevTimer + 1);
       
-      // Update gas spread map and grid
+      // Update gas spread map and grid with overlap detection
       setGasSpreadMap(currentMap => {
-        const { spreadMap, updatedGrid, hasSpread } = spreadFire(currentGrid, currentMap);
+        const { spreadMap, updatedGrid, hasSpread } = spreadFire(
+          currentGrid, 
+          currentMap, 
+          paths, 
+          algorithmRoutes, 
+          selectedAlgorithms, 
+          setPaths
+        );
         
         // Update our working copy if fire spread
         if (hasSpread) {
@@ -301,7 +442,8 @@ export const runSimulation = async (
   setPaths,
   startFireSpreadFn,
   showNotification, // Renamed from showDialog
-  selectedAlgorithms = [] // New parameter for multiple algorithms
+  selectedAlgorithms = [], // New parameter for multiple algorithms
+  gasSpreadMap = null // Add gas spread map parameter
 ) => {
   const hasFireCells = grid.some(row => row.some(cell => cell === 4));
 
@@ -311,14 +453,29 @@ export const runSimulation = async (
   }
 
   try {
-    const exportGrid = grid.map(row =>
-      row.map(cell => {
-        if (typeof cell === 'object' && cell.type === 3) {
-          return { type: cell.type, label: cell.label };
-        }
-        return cell;
-      })
-    );
+    // Create combined grid with gas spread information if gasSpreadMap is provided
+    const exportGrid = gasSpreadMap 
+      ? grid.map((row, i) =>
+          row.map((cell, j) => {
+            // If there's gas spread at this position, use it
+            if (gasSpreadMap[i] && gasSpreadMap[i][j] && gasSpreadMap[i][j] > 0 && gasSpreadMap[i][j] !== 4) {
+              return gasSpreadMap[i][j]; // Use gas spread level
+            }
+            // Handle LED objects
+            if (typeof cell === 'object' && cell.type === 3) {
+              return { type: cell.type, label: cell.label };
+            }
+            return cell;
+          })
+        )
+      : grid.map(row =>
+          row.map(cell => {
+            if (typeof cell === 'object' && cell.type === 3) {
+              return { type: cell.type, label: cell.label };
+            }
+            return cell;
+          })
+        );
 
     // Use the selectedAlgorithms array if provided and not empty, otherwise fall back to single algorithm
     const algorithmsToRun = selectedAlgorithms.length > 0 
@@ -327,6 +484,10 @@ export const runSimulation = async (
 
     console.log(`Running ${algorithmsToRun.length} algorithm(s)...`);
     console.log('🚀 Selected algorithms:', algorithmsToRun.map(a => `${a.algorithm} - ${a.variant}`).join(', '));
+    
+    if (gasSpreadMap) {
+      console.log('🌫️ Using gas spread map for path calculation');
+    }
     
     // Make parallel requests for all algorithms
     const requestPromises = algorithmsToRun.map(async ({ algorithm, variant }) => {

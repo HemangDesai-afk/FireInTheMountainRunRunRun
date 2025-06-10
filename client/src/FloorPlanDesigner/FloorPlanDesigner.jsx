@@ -15,7 +15,8 @@ import {
   pauseFireSpread,
   resumeFireSpread,
   resetSimulation,
-  runSimulation as runSimulationUtil
+  runSimulation as runSimulationUtil,
+  spreadFire // Add this import
 } from './SimulationUtils';
 import './styles/FloorPlanDesigner_New.css'
 
@@ -161,8 +162,20 @@ const FloorPlanDesigner = () => {
             );
             handleTogglePause(); // Pause the simulation
             
-            // Automatically recalculate paths
+            // Get the updated gas spread map from spreadFire function
             console.log("Automatically recalculating paths after collision...");
+            console.table(grid);
+            
+            const { spreadMap: newSpreadMap } = spreadFire(
+              grid,
+              gasSpreadMap,
+              paths,
+              algorithmRoutes,
+              selectedAlgorithms,
+              setPaths
+            );
+            
+            // Automatically recalculate paths with the new spread map
             await runSimulationUtil(
               grid,
               algorithmRoutes,
@@ -171,7 +184,8 @@ const FloorPlanDesigner = () => {
               setPaths,
               () => {}, // Don't start fire spread as we'll resume it
               showNotification,
-              selectedAlgorithms
+              selectedAlgorithms,
+              newSpreadMap // Pass the new spread map
             );
             
             setFireCollisionNotification(false);
@@ -369,8 +383,9 @@ const FloorPlanDesigner = () => {
       selectedVariant,
       setPaths,
       handleStartFireSpread,
-      showNotification, // Pass the showNotification function
-      selectedAlgorithms // Pass the selected algorithms array
+      showNotification,
+      selectedAlgorithms,
+      gasSpreadMap // Pass the current gas spread map
     );
   };
 
@@ -381,6 +396,16 @@ const FloorPlanDesigner = () => {
     console.log("Recalculating paths...");
     console.log("Recalculating paths...");
 
+    // Get the updated gas spread map before recalculating
+    const { spreadMap: newSpreadMap } = spreadFire(
+      grid,
+      gasSpreadMap,
+      paths,
+      algorithmRoutes,
+      selectedAlgorithms,
+      setPaths
+    );
+
     await runSimulationUtil(
       grid,
       algorithmRoutes,
@@ -389,7 +414,8 @@ const FloorPlanDesigner = () => {
       setPaths,
       handleStartFireSpread,
       showNotification,
-      selectedAlgorithms // Pass the selected algorithms array here as well
+      selectedAlgorithms,
+      newSpreadMap // Pass the new spread map
     );
     setFireCollisionNotification(false);
   };

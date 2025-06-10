@@ -87,10 +87,10 @@ def find_led_colours(grid, result):
     Returns:
         Dictionary with LED colour information
     """
-    print(grid)
-    print()
-    print()
-    print(result)
+    # print(grid)
+    # print()
+    # print()
+    # print(result)
     led_locations = {}
     for i in range(len(grid)):
         for j in range(len(grid[i])):

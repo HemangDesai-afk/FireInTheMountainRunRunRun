@@ -137,7 +137,7 @@ async def astar_route(request: Request, subroute: str):
         # if arduino and arduino.connected and green_leds:
         #     arduino.control_leds_from_list(green_leds)
         #     print(f"Sent {len(green_leds)} LEDs to Arduino")
-
+        print("A* result:", result)
         return {"result": result}
     except Exception as e:
         print("Error:", str(e))

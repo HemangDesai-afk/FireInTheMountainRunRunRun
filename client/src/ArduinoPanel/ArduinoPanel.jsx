@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import '../FloorPlanDesigner/FloorPlanDesigner.css';
+import './ArduinoPanel.css';
 import Header from '../FloorPlanDesigner/Header';
-import Navbar from '../FloorPlanDesigner/Navbar';
+import ArduinoNavbar from './ArduinoNavbar';
 import GridControls from '../FloorPlanDesigner/GridControls';
 import ArduinoToolPanel from './ArduinoToolPanel';
 import GridCanvas from '../FloorPlanDesigner/GridCanvas';
@@ -25,6 +25,8 @@ const ArduinoPanel = () => {
   const [gasSpreadMap, setGasSpreadMap] = useState([]);
   const [webSocketConnected, setWebSocketConnected] = useState(false);
   const [sensorData, setSensorData] = useState([]);
+  const [nextSensorId, setNextSensorId] = useState(10);
+  const [sensorCount, setSensorCount] = useState(0);
 
   // Notification state
   const [notification, setNotification] = useState({
@@ -112,15 +114,16 @@ const ArduinoPanel = () => {
         }
       }
     } else if (tool === 'sensor') {
-      // Handle sensor placement - use 5 as the sensor code
-      newGrid[row][col] = newGrid[row][col] === 5 ? 0 : 5;
-
-      // Notify the server about the placed sensor
-      if (webSocketConnected && newGrid[row][col] === 5) {
-        webSocketService.send({
-          type: 'place_sensor',
-          position: { row, col }
-        });
+      if (sensorCount < 4) {
+        if (typeof newGrid[row][col] === 'object' && newGrid[row][col].type === 'sensor') {
+          newGrid[row][col] = 0;
+          setNextSensorId(nextSensorId - 1);
+          setSensorCount(prevCount => prevCount - 1);
+        } else {
+          newGrid[row][col] = { type: 'sensor', label: nextSensorId };
+          setNextSensorId(nextSensorId + 1);
+          setSensorCount(prevCount => prevCount + 1);
+        }
       }
     }
 
@@ -252,11 +255,10 @@ const ArduinoPanel = () => {
   };
 
   return (
-    <div className="floor-plan-designer">
+    <div className="arduino-panel">
       <Header />
-      <Navbar mode={mode} switchMode={switchMode} />
+      <ArduinoNavbar mode={mode} switchMode={switchMode} />
       
-      {/* Add the notification bar at the top of the container */}
       <NotificationBar 
         isVisible={notification.isVisible}
         message={notification.message}
@@ -264,37 +266,31 @@ const ArduinoPanel = () => {
         onClose={closeNotification}
       />
       
-      <div className="container centered">
-        <div className="section">
-          <div className="panel">
-            <div className="card">
-              <div className="card-content">
-                <GridControls 
-                  gridWidth={gridWidth}
-                  gridHeight={gridHeight}
-                  setGridWidth={setGridWidth}
-                  setGridHeight={setGridHeight}
-                  resizeGrid={resizeGrid}
-                />
-                
-                <ArduinoToolPanel 
-                  tool={tool}
-                  handleToolChange={handleToolChange}
-                  ledCount={ledCount}
-                  nextLedLabel={nextLedLabel}
-                  resetLedPlacement={resetLedPlacement}
-                />
-                
-                <div className="connection-status">
-                  <div className={`status-indicator ${webSocketConnected ? 'connected' : 'disconnected'}`}></div>
-                  <span>Arduino Server: {webSocketConnected ? 'Connected' : 'Disconnected'}</span>
-                </div>
-              </div>
+      <div className="section">
+        <div className="panel">
+          <div className="card">
+            <GridControls 
+              gridWidth={gridWidth}
+              gridHeight={gridHeight}
+              setGridWidth={setGridWidth}
+              setGridHeight={setGridHeight}
+              resizeGrid={resizeGrid}
+            />
+            
+            <ArduinoToolPanel 
+              tool={tool}
+              handleToolChange={handleToolChange}
+              ledCount={ledCount}
+              nextLedLabel={nextLedLabel}
+              resetLedPlacement={resetLedPlacement}
+            />
+            
+            <div className="connection-status">
+              <div className={`status-indicator ${webSocketConnected ? 'connected' : 'disconnected'}`} />
+              <span>Arduino Server: {webSocketConnected ? 'Connected' : 'Disconnected'}</span>
             </div>
           </div>
-        </div>
-
-        <div className="section">
+          
           <div className="canvas-container">
             <GridCanvas 
               grid={grid}
@@ -324,13 +320,13 @@ const ArduinoPanel = () => {
               </div>
             </div>
           )}
+          
+          <ActionButtons 
+            exportFloorPlan={exportFloorPlan}
+            resetGrid={resetGrid}
+            loadFloorPlan={loadFloorPlan}
+          />
         </div>
-
-        <ActionButtons 
-          exportFloorPlan={exportFloorPlan}
-          resetGrid={resetGrid}
-          loadFloorPlan={loadFloorPlan}
-        />
       </div>
     </div>
   );

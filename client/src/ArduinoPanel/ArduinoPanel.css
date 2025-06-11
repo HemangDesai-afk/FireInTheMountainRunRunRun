@@ -1,0 +1,180 @@
+/* Base Layout */
+.arduino-panel {
+  background-color: #FFFFFF;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 2rem;
+}
+
+/* Grid Section */
+.section {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.canvas-container {
+  background-color: #FFFFFF;
+  padding: 1.5rem;
+  border-radius: 15px;
+  border: 2px solid #0F123F;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease-in-out;
+  display: inline-block;
+  margin-bottom: 2rem;
+}
+
+/* Control Panel */
+.panel {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.card {
+  background-color: #FFFFFF;
+  border-radius: 15px;
+  border: 2px solid #0F123F;
+  padding: 2rem;
+  margin-bottom: 2rem;
+}
+
+/* Tools */
+.tools-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin: 2rem 0;
+}
+
+.tool-buttons {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Sensor Panel */
+.sensor-readings-panel {
+  background-color: #f8f9fa;
+  border-radius: 15px;
+  padding: 1.5rem;
+  margin-top: 2rem;
+  border: 2px solid #0F123F;
+}
+
+.sensor-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.sensor-reading {
+  background-color: #ffffff;
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid #0F123F;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Connection Status */
+.connection-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.status-indicator {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transition: background-color 0.3s ease;
+}
+
+.status-indicator.connected {
+  background-color: #4CAF50;
+}
+
+.status-indicator.disconnected {
+  background-color: #F44336;
+}
+
+/* Navbar Styles */
+.navbar {
+  width: 100%;
+  background: black;
+  padding: 1rem 0;
+  margin-bottom: 2rem;
+}
+
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.navbar-title {
+  color: #E6EDFF;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.tabs-container {
+  position: relative;
+  display: inline-flex;
+  background: #0F123F;
+  border-radius: 1em;
+  padding: 0.2em;
+  overflow: hidden;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.5em;
+  position: relative;
+  z-index: 2;
+}
+
+.tab-button {
+  padding: 0.5em 2em;
+  font-size: 1.2em;
+  border: none;
+  background: transparent;
+  color: #E6EDFF;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-weight: 600;
+  position: relative;
+}
+
+.tab-button.active {
+  color: #0F123F;
+  background: #E6EDFF;
+  border-radius: 0.8em;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .tool-buttons {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .card {
+    padding: 1rem;
+  }
+  
+  .sensor-list {
+    grid-template-columns: 1fr;
+  }
+}

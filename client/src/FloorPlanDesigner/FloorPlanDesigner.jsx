@@ -16,7 +16,8 @@ import {
   resumeFireSpread,
   resetSimulation,
   runSimulation as runSimulationUtil,
-  spreadFire // Add this import
+  spreadFire,
+  controlLedColors // Add this import
 } from './SimulationUtils';
 import './styles/FloorPlanDesigner_New.css'
 
@@ -45,6 +46,8 @@ const FloorPlanDesigner = () => {
   const [isPaused, setIsPaused] = useState(false);
   const [selectedAlgorithms, setSelectedAlgorithms] = useState([]);
   const [isWideGrid, setIsWideGrid] = useState(false);
+  const [ledStartingPositions, setLedStartingPositions] = useState([]);
+  const [ledColorUpdate, setLedColorUpdate] = useState(0); // Add this to trigger re-renders
 
   // Notification state (renamed from dialog)
   const [notification, setNotification] = useState({
@@ -158,7 +161,7 @@ const FloorPlanDesigner = () => {
     const checkCollision = async () => {
       for (const path of paths) {
         for (const [row, col] of path) {
-          if (grid[row][col] === 4 || [7, 8, 9].includes(gasSpreadMap[row][col])) { // Fire or gas collision
+          if (grid[row][col] === 4 || [7, 8, 9].includes(gasSpreadMap[row][col])) {
             
             // Check if any selected algorithms are NOT 'Plain' before showing notification
             const hasNonPlainAlgorithms = selectedAlgorithms.some(algo => 
@@ -183,7 +186,11 @@ const FloorPlanDesigner = () => {
                 paths,
                 algorithmRoutes,
                 selectedAlgorithms,
-                setPaths
+                setPaths,
+                null,
+                null,
+                null,
+                ledStartingPositions // Pass LED clusters
               );
               
               console.log('🔄 Non-plain algorithms detected - proceeding with collision-based path recalculation');
@@ -279,6 +286,16 @@ const FloorPlanDesigner = () => {
 
                 if (allPaths.length > 0) {
                   setPaths(allPaths);
+                  
+                  // Recalculate LED colors with new paths
+                  try {
+                    await controlLedColors(grid, allPaths, ledStartingPositions);
+                    setLedColorUpdate(prev => prev + 1); // Trigger re-render
+                    console.log('🔆 LED colors recalculated after collision');
+                  } catch (error) {
+                    console.warn('⚠️ Failed to recalculate LED colors:', error.message);
+                  }
+                  
                   showNotification(`Paths recalculated! Selected ${allPaths.length} shortest paths.`, 'success');
                 } else {
                   console.log('⚠️ No alternative paths found during collision recalculation');
@@ -313,7 +330,7 @@ const FloorPlanDesigner = () => {
     if (paths.length > 0 && grid.length > 0) {
       checkCollision();
     }
-  }, [grid, paths, gasSpreadMap, selectedAlgorithms, algorithmRoutes, isPaused]);
+  }, [grid, paths, gasSpreadMap, selectedAlgorithms, algorithmRoutes, isPaused, ledStartingPositions]);
 
   const handleMouseDown = (e, stage) => {
     const pointerPos = stage.getPointerPosition();
@@ -438,7 +455,8 @@ const FloorPlanDesigner = () => {
       setPaths,
       handleTogglePause, // Pass pause function
       handleTogglePause, // Pass resume function (same as toggle)
-      setFireSpreadInterval // Pass interval setter
+      setFireSpreadInterval, // Pass interval setter
+      ledStartingPositions // Pass LED clusters
     );
     setIsPaused(false);
   };
@@ -473,7 +491,8 @@ const FloorPlanDesigner = () => {
         setPaths,
         () => setIsPaused(true), // Pass pause function
         () => setIsPaused(false), // Pass resume function
-        setFireSpreadInterval // Pass interval setter
+        setFireSpreadInterval, // Pass interval setter
+        ledStartingPositions // Pass LED clusters
       );
       setIsPaused(false);
     } else {
@@ -508,6 +527,32 @@ const FloorPlanDesigner = () => {
       gasSpreadMap // Pass the current gas spread map
     );
   };
+
+  // Add useEffect to update LED starting positions when grid changes
+  useEffect(() => {
+    const updateLedPositions = async () => {
+      try {
+        const { getLedStartingPositions } = await import('./SimulationUtils');
+        const positions = await getLedStartingPositions(grid);
+        setLedStartingPositions(positions);
+        console.log('🎯 Updated LED starting positions:', positions);
+      } catch (error) {
+        console.warn('⚠️ Failed to update LED starting positions:', error.message);
+        setLedStartingPositions([]);
+      }
+    };
+
+    // Only update if grid has LEDs
+    const hasLeds = grid.some(row => 
+      row.some(cell => typeof cell === 'object' && cell.type === 3)
+    );
+    
+    if (hasLeds) {
+      updateLedPositions();
+    } else {
+      setLedStartingPositions([]);
+    }
+  }, [grid]);
 
   const recalculatePaths = async () => {
     console.log("Manual recalculation triggered...");
@@ -627,6 +672,7 @@ const FloorPlanDesigner = () => {
               handleMouseMove={handleMouseMove}
               handleMouseUp={handleMouseUp}
               gasSpreadMap={gasSpreadMap}
+              key={ledColorUpdate} // Force re-render when LED colors change
             />
 
             <AlgorithmPanel 

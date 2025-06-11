@@ -4,8 +4,8 @@ from fastapi.responses import JSONResponse
 import json
 import uvicorn
 import asyncio
-from algorithms import run_astar, run_astar_safest, run_aco, run_aco_safest, compute_fire_heatmap, run_gbfs
-from helper import find_led_clusters, clean_json_data, find_led_colours
+from algorithms import run_astar, run_astar_safest, run_aco, run_aco_safest, compute_fire_heatmap, run_gbfs, run_gbfs_safest
+from helper import find_led_clusters, clean_json_data
 from arduino import initialize_arduino, get_arduino_interface
 import copy
 
@@ -109,7 +109,7 @@ async def astar_route(request: Request, subroute: str):
             raise HTTPException(status_code=400, detail="No JSON data provided")
         data = clean_json_data(data)
         # Get starting positions from LED clusters
-        print("Starting positions:", start_positions)
+        #print("Starting positions:", start_positions)
         
         # Run A* algorithm with starting positions based on subroute
         if subroute == "plain":
@@ -119,9 +119,7 @@ async def astar_route(request: Request, subroute: str):
         else:  # modified
             result = [run_astar(data, i[1]) for i in start_positions]
         
-        green_leds = find_led_colours(copy_data, result[0]['path']) if result and result[0] else []
-
-        print("Checkpoint")
+        #print("Checkpoint")
         # Get Arduino interface
         arduino = get_arduino_interface()
 
@@ -135,12 +133,12 @@ async def astar_route(request: Request, subroute: str):
             else:
                 print(f"Warning: Failed to connect to Arduino on {arduino_port}")
 
-        # Send green LEDs to Arduino if connected
-        if arduino and arduino.connected and green_leds:
-            arduino.control_leds_from_list(green_leds)
-            print(f"Sent {len(green_leds)} LEDs to Arduino")
+        # Note: LED control is now handled by separate /led-control endpoint called from frontend
+        # if arduino and arduino.connected and green_leds:
+        #     arduino.control_leds_from_list(green_leds)
+        #     print(f"Sent {len(green_leds)} LEDs to Arduino")
 
-        return {"result": result, "green_leds": green_leds}
+        return {"result": result}
     except Exception as e:
         print("Error:", str(e))
         raise HTTPException(status_code=400, detail=str(e))
@@ -162,7 +160,7 @@ async def dijkstra_route(request: Request, subroute: str):
         if not data:
             raise HTTPException(status_code=400, detail="No JSON data provided")
         data = clean_json_data(data)
-        print("Starting positions:", start_positions)
+        #print("Starting positions:", start_positions)
     except Exception as e:
         print("Error:", str(e))
         raise HTTPException(status_code=400, detail=str(e))
@@ -170,7 +168,7 @@ async def dijkstra_route(request: Request, subroute: str):
     if subroute == "plain":
         try:            
             result = [run_astar(data, i[1]) for i in start_positions]
-            print("Dijkstra plain result:", result)
+            #print("Dijkstra plain result:", result)
             return {"result": result}
         except Exception as e:
             print("Error:", str(e))
@@ -178,7 +176,7 @@ async def dijkstra_route(request: Request, subroute: str):
     elif subroute == "safest":
         try:            
             result = [run_astar_safest(data, i[1]) for i in start_positions]
-            print("Dijkstra safest result:", result)
+            #print("Dijkstra safest result:", result)
             return {"result": result}
         except Exception as e:
             print("Error:", str(e))
@@ -186,7 +184,7 @@ async def dijkstra_route(request: Request, subroute: str):
     else:  # modified
         try:            
             result = [run_astar(data, i[1]) for i in start_positions]
-            print("Dijkstra modified result:", result)
+            #print("Dijkstra modified result:", result)
             return {"result": result}
         except Exception as e:
             print("Error:", str(e))
@@ -209,7 +207,7 @@ async def aco_route(request: Request, subroute: str):
         if not data:
             raise HTTPException(status_code=400, detail="No JSON data provided")
         data = clean_json_data(data)
-        print("Starting positions:", start_positions)
+        #print("Starting positions:", start_positions)
     except Exception as e:
         print("Error:", str(e))
         raise HTTPException(status_code=400, detail=str(e))
@@ -217,7 +215,7 @@ async def aco_route(request: Request, subroute: str):
     if subroute == "plain":
         try:
             result = [run_aco(data, i[1]) for i in start_positions]
-            print("ACO result:", result)
+            #print("ACO result:", result)
             return {"result": result}
         except Exception as e:
             print("Error:", str(e))
@@ -226,7 +224,7 @@ async def aco_route(request: Request, subroute: str):
     elif subroute == "safest":
         try:
             result = [run_aco_safest(data, i[1]) for i in start_positions]
-            print("ACO safest result:", result)
+            #print("ACO safest result:", result)
             return {"result": result}
         except Exception as e:
             print("Error:", str(e))
@@ -236,7 +234,7 @@ async def aco_route(request: Request, subroute: str):
         try:
             heatmap = compute_fire_heatmap(data)
             result = [run_aco(data, i[1], heatmap=heatmap) for i in start_positions]
-            print("ACO modified result:", result)
+            #print("ACO modified result:", result)
             return {"result": result}
         except Exception as e:
             print("Error:", str(e))
@@ -259,7 +257,7 @@ async def gbfs_route(request: Request, subroute: str):
         if not data:
             raise HTTPException(status_code=400, detail="No JSON data provided")
         data = clean_json_data(data)
-        print("Starting positions:", start_positions)
+        #print("Starting positions:", start_positions)
     except Exception as e:
         print("Error:", str(e))
         raise HTTPException(status_code=400, detail=str(e))
@@ -272,12 +270,90 @@ async def gbfs_route(request: Request, subroute: str):
         else:  # modified
             result = [run_gbfs(data, i[1]) for i in start_positions]
             
-        print("GBFS result:", result)
+        #print("GBFS result:", result)
         return {"result": result}
     except Exception as e:
         print("Error:", str(e))
         raise HTTPException(status_code=400, detail=str(e))
     
+
+@app.post('/led-control')
+async def led_control_route(request: Request):
+    """
+    Route for controlling LED colors based on provided color mapping
+    """
+    try:
+        data = await request.json()
+        led_colors = data.get('led_colors')
+        
+        if not led_colors:
+            raise HTTPException(status_code=400, detail="No LED color data provided")
+        
+        print("LED Control - Color mapping received:", led_colors)
+        
+        # Get Arduino interface
+        arduino = get_arduino_interface()
+        
+        # Initialize Arduino if not connected
+        if not arduino or not arduino.connected:
+            arduino_port = '/dev/ttyUSB0'  # Default port
+            connected = await initialize_arduino(arduino_port)
+            if connected:
+                arduino = get_arduino_interface()
+                print(f"Arduino connected on {arduino_port}")
+            else:
+                print(f"Warning: Failed to connect to Arduino on {arduino_port}")
+        
+        # Control LEDs if Arduino is connected
+        if arduino and arduino.connected:
+            print(f"Setting LED colors: {led_colors}")
+            
+            # Send to Arduino (assuming arduino has a method to set multiple LED colors)
+            arduino.control_led_colors(led_colors)
+            print(f"Sent LED color commands to Arduino for {len(led_colors)} LEDs")
+        
+        return {
+            "status": "success",
+            "led_count": len(led_colors),
+            "message": f"LED colors set for {len(led_colors)} LEDs"
+        }
+        
+    except Exception as e:
+        print("LED Control Error:", str(e))
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post('/led-clusters')
+async def led_clusters_route(request: Request):
+    """
+    Route for getting LED cluster starting positions
+    """
+    try:
+        data = await request.json()
+        
+        if not data:
+            raise HTTPException(status_code=400, detail="No grid data provided")
+        
+        print("LED Clusters - Grid received:", len(data), "x", len(data[0]) if data else 0)
+        
+        # Find LED clusters using the helper function
+        clusters = find_led_clusters(data)
+        
+        if isinstance(clusters, dict) and "error" in clusters:
+            print("LED Clusters Error:", clusters["error"])
+            return {"clusters": [], "error": clusters["error"]}
+        
+        print("LED Clusters found:", clusters)
+        
+        return {
+            "status": "success",
+            "clusters": clusters,
+            "count": len(clusters)
+        }
+        
+    except Exception as e:
+        print("LED Clusters Error:", str(e))
+        raise HTTPException(status_code=400, detail=str(e))
+
 
 if __name__ == '__main__':
     # Run with Uvicorn directly

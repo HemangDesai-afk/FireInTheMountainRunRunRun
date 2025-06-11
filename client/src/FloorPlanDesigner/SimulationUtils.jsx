@@ -5,6 +5,9 @@
 // Store original grid for reset functionality
 let originalGrid = null;
 
+// Store LED colors globally
+let currentLedColors = {};
+
 /**
  * Detects if gas spread overlaps with evacuation paths
  */
@@ -25,7 +28,7 @@ const detectGasPathOverlap = (gasSpreadMap, paths) => {
 /**
  * Sends grid to backend for path recalculation
  */
-const requestPathRecalculation = async (grid, gasSpreadMap, algorithmRoutes, selectedAlgorithms = []) => {
+const requestPathRecalculation = async (grid, gasSpreadMap, algorithmRoutes, selectedAlgorithms = [], ledClusters = []) => {
   try {
     console.log('🔄 Requesting path recalculation due to gas-path overlap');
     console.log('📊 Current gas spread map:', gasSpreadMap);
@@ -85,20 +88,58 @@ const requestPathRecalculation = async (grid, gasSpreadMap, algorithmRoutes, sel
 
     const results = await Promise.all(requestPromises);
     
-    // Process and combine all paths
+    // Process and select the shortest path for each LED cluster (same logic as main simulation)
+    const pathsByClusterIndex = {};
     let allPaths = [];
+
     results.forEach(({ algorithm, variant, result }) => {
       if (result.result && Array.isArray(result.result)) {
         const algorithmPaths = result.result
-          .filter(item => item && Array.isArray(item.path))
-          .map(item => item.path);
+          .filter(item => item && Array.isArray(item.path) && typeof item.length === 'number');
         
         if (algorithmPaths.length > 0) {
-          allPaths = [...allPaths, ...algorithmPaths];
+          // Group paths by their index (corresponding to LED cluster positions)
+          algorithmPaths.forEach((pathData, index) => {
+            if (index < ledClusters.length) { // Only consider paths that have corresponding LED clusters
+              if (!pathsByClusterIndex[index]) {
+                pathsByClusterIndex[index] = [];
+              }
+              pathsByClusterIndex[index].push({
+                algorithm,
+                variant,
+                path: pathData.path,
+                length: pathData.length
+              });
+            }
+          });
+          
           console.log(`🔹 ${algorithm} - ${variant}: Recalculated ${algorithmPaths.length} path(s)`);
         }
       }
     });
+
+    // Select the shortest path for each LED cluster
+    Object.keys(pathsByClusterIndex).forEach(clusterIndex => {
+      const pathsForThisCluster = pathsByClusterIndex[clusterIndex];
+      
+      // Find the path with minimum length
+      const shortestPath = pathsForThisCluster.reduce((shortest, current) => {
+        return current.length < shortest.length ? current : shortest;
+      });
+      
+      console.log(`🎯 Recalc Cluster ${clusterIndex}: Selected ${shortestPath.algorithm}-${shortestPath.variant} (length: ${shortestPath.length})`);
+      allPaths.push(shortestPath.path);
+    });
+
+    // Recalculate LED colors with new paths
+    if (allPaths.length > 0 && ledClusters.length > 0) {
+      try {
+        await controlLedColors(grid, allPaths, ledClusters);
+        console.log('🔆 LED colors recalculated during path recalculation');
+      } catch (error) {
+        console.warn('⚠️ Failed to recalculate LED colors:', error.message);
+      }
+    }
 
     return allPaths;
   } catch (error) {
@@ -135,7 +176,8 @@ export const spreadFire = (
   setPaths = null,
   pauseSimulation = null,
   resumeSimulation = null,
-  setFireSpreadInterval = null
+  setFireSpreadInterval = null,
+  ledClusters = [] // Add LED clusters parameter
 ) => {
   const newSpreadMap = gasSpreadMap.map(row => [...row]);
   const newGrid = grid.map(row => [...row]);
@@ -301,9 +343,9 @@ export const spreadFire = (
     if (hasNonPlainAlgorithms) {
       console.log('🔄 Non-plain algorithms detected - proceeding with path recalculation');
       
-      // Trigger path recalculation asynchronously
+      // Trigger path recalculation asynchronously with LED clusters
       if (setPaths && algorithmRoutes && Object.keys(algorithmRoutes).length > 0) {
-        requestPathRecalculation(grid, newSpreadMap, algorithmRoutes, selectedAlgorithms)
+        requestPathRecalculation(grid, newSpreadMap, algorithmRoutes, selectedAlgorithms, ledClusters)
           .then(newPaths => {
             if (newPaths && newPaths.length > 0) {
               console.log('✅ Paths successfully recalculated:', newPaths.length, 'new paths found');
@@ -341,7 +383,8 @@ export const startFireSpread = (
   setPaths = null,
   pauseSimulation = null,
   resumeSimulation = null,
-  setFireSpreadInterval = null
+  setFireSpreadInterval = null,
+  ledClusters = [] // Add LED clusters parameter
 ) => {
   // Store the original grid for reset functionality
   if (!originalGrid) {
@@ -376,7 +419,8 @@ export const startFireSpread = (
         setPaths,
         pauseSimulation,
         resumeSimulation,
-        setFireSpreadInterval
+        setFireSpreadInterval,
+        ledClusters // Pass LED clusters to spreadFire
       );
       
       // Update the working grid reference if fire has spread
@@ -424,7 +468,8 @@ export const resumeFireSpread = (
   setPaths = null,
   pauseSimulation = null,
   resumeSimulation = null,
-  setFireSpreadInterval = null
+  setFireSpreadInterval = null,
+  ledClusters = [] // Add LED clusters parameter
 ) => {
   // Clear any existing interval first
   if (intervalIdRef.current) {
@@ -451,7 +496,8 @@ export const resumeFireSpread = (
         setPaths,
         pauseSimulation,
         resumeSimulation,
-        setFireSpreadInterval
+        setFireSpreadInterval,
+        ledClusters // Pass LED clusters to spreadFire
       );
       
       // Update our working copy if fire spread
@@ -512,8 +558,225 @@ export const resetSimulation = (
     setGasSpreadMap(Array(originalGrid.length).fill().map(() => Array(originalGrid[0].length).fill(0)));
   }
   
+  // Clear LED colors when resetting
+  clearLedColors();
+  
   // Clear the stored original grid
   originalGrid = null;
+};
+
+/**
+ * Finds LED colors based on movement direction for LED clusters
+ */
+const findLedColors = (grid, selectedPaths, ledClusters) => {
+  if (!selectedPaths || selectedPaths.length === 0 || !ledClusters || ledClusters.length === 0) {
+    return [];
+  }
+
+  console.log('🔍 Finding LED colors for clusters:', ledClusters);
+  console.log('🛤️ Using paths:', selectedPaths.length);
+
+  // Find all LEDs in the grid
+  const allLeds = {};
+  for (let i = 0; i < grid.length; i++) {
+    for (let j = 0; j < grid[i].length; j++) {
+      if (typeof grid[i][j] === 'object' && grid[i][j].type === 3) {
+        const ledLabel = grid[i][j].label;
+        allLeds[ledLabel] = [i, j];
+      }
+    }
+  }
+
+  if (Object.keys(allLeds).length === 0) {
+    return [];
+  }
+
+  const greenLeds = [];
+
+  // Process each LED cluster and its corresponding path
+  ledClusters.forEach((cluster, clusterIndex) => {
+    const [baseId, startPosition] = cluster;
+    const correspondingPath = selectedPaths[clusterIndex];
+    
+    if (!correspondingPath || correspondingPath.length < 2) {
+      console.warn(`⚠️ No valid path for cluster ${baseId} at index ${clusterIndex}`);
+      return;
+    }
+
+    console.log(`🔍 Processing cluster ${baseId} with path:`, correspondingPath.slice(0, 3));
+
+    // Get the 4 LEDs for this cluster (baseId, baseId+1, baseId+2, baseId+3)
+    const clusterLeds = {};
+    for (let i = 0; i < 4; i++) {
+      const ledId = baseId + i;
+      if (allLeds[ledId]) {
+        clusterLeds[ledId] = allLeds[ledId];
+      }
+    }
+
+    // Only process if we have all 4 LEDs for this cluster
+    if (Object.keys(clusterLeds).length === 4) {
+      // Calculate distances from path[0] to each LED in this cluster
+      const distances = [];
+      for (const [ledId, location] of Object.entries(clusterLeds)) {
+        const dist = Math.sqrt(
+          Math.pow(correspondingPath[0][0] - location[0], 2) + 
+          Math.pow(correspondingPath[0][1] - location[1], 2)
+        );
+        distances.push([parseInt(ledId), dist]);
+      }
+
+      // Calculate distances from path[1] to each LED in this cluster
+      const nextDistances = [];
+      for (const [ledId, location] of Object.entries(clusterLeds)) {
+        const dist = Math.sqrt(
+          Math.pow(correspondingPath[1][0] - location[0], 2) + 
+          Math.pow(correspondingPath[1][1] - location[1], 2)
+        );
+        nextDistances.push([parseInt(ledId), dist]);
+      }
+
+      console.log(`Cluster ${baseId} distances:`, { distances, nextDistances });
+
+      // Find LEDs where the distance is decreasing (moving towards the LED)
+      for (let i = 0; i < distances.length; i++) {
+        const [ledId] = distances[i];
+        const currentDist = distances[i][1];
+        const nextDist = nextDistances.find(([id]) => id === ledId)[1];
+        
+        if (nextDist < currentDist) {
+          greenLeds.push(ledId);
+        }
+      }
+
+      console.log(`Cluster ${baseId} green LEDs:`, 
+        greenLeds.filter(led => baseId <= led && led < baseId + 4)
+      );
+    } else {
+      console.warn(`⚠️ Incomplete LED cluster ${baseId} - found ${Object.keys(clusterLeds).length}/4 LEDs`);
+    }
+  });
+
+  console.log('🟢 All green LEDs:', greenLeds);
+  return greenLeds;
+};
+
+/**
+ * Controls LED colors based on current grid state, selected paths, and LED clusters
+ */
+export const controlLedColors = async (grid, selectedPaths, ledClusters) => {
+  try {
+    if (!selectedPaths || selectedPaths.length === 0) {
+      console.warn('No paths available for LED control');
+      return;
+    }
+
+    if (!ledClusters || ledClusters.length === 0) {
+      console.warn('No LED clusters available for LED control');
+      return;
+    }
+
+    console.log('🔆 Controlling LED colors for', selectedPaths.length, 'paths and', ledClusters.length, 'clusters');
+
+    // Find which LEDs should be green based on movement direction
+    const greenLeds = findLedColors(grid, selectedPaths, ledClusters);
+
+    // Find all LEDs in the grid to determine which should be red
+    const allLeds = [];
+    for (let i = 0; i < grid.length; i++) {
+      for (let j = 0; j < grid[i].length; j++) {
+        if (typeof grid[i][j] === 'object' && grid[i][j].type === 3) {
+          const ledLabel = grid[i][j].label;
+          if (ledLabel >= 5000) {
+            allLeds.push(ledLabel);
+          }
+        }
+      }
+    }
+
+    // Create LED color mapping
+    const ledColors = {};
+    allLeds.forEach(ledLabel => {
+      ledColors[ledLabel] = greenLeds.includes(ledLabel) ? 'green' : 'red';
+    });
+
+    // Store LED colors globally for grid display
+    currentLedColors = { ...ledColors };
+
+    console.log('🔆 LED color mapping:', ledColors);
+
+    // Send LED control command to backend
+    const response = await fetch('http://localhost:8000/led-control', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        led_colors: ledColors
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`LED control request failed: ${response.statusText}`);
+    }
+
+    const result = await response.json();
+    console.log('✅ LED control response:', result);
+    return result;
+    
+  } catch (error) {
+    console.error('❌ Error controlling LED colors:', error);
+    throw error;
+  }
+};
+
+/**
+ * Gets the current LED color for a specific LED label
+ */
+export const getLedColor = (ledLabel) => {
+  return currentLedColors[ledLabel] || 'blue'; // Default to blue if no color set
+};
+
+/**
+ * Clears all LED colors (resets to default)
+ */
+export const clearLedColors = () => {
+  currentLedColors = {};
+};
+
+/**
+ * Fetches LED cluster starting positions from the backend
+ */
+export const getLedStartingPositions = async (grid) => {
+  try {
+    console.log('🔍 Fetching LED starting positions from backend');
+    
+    const response = await fetch('http://localhost:8000/led-clusters', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(grid),
+    });
+
+    if (!response.ok) {
+      throw new Error(`LED clusters request failed: ${response.statusText}`);
+    }
+
+    const result = await response.json();
+    console.log('✅ LED clusters response:', result);
+    
+    if (result.error) {
+      console.warn('⚠️ LED clusters warning:', result.error);
+      return [];
+    }
+    
+    return result.clusters || [];
+    
+  } catch (error) {
+    console.error('❌ Error fetching LED starting positions:', error);
+    throw error;
+  }
 };
 
 /**
@@ -522,13 +785,13 @@ export const resetSimulation = (
 export const runSimulation = async (
   grid,
   algorithmRoutes,
-  selectedAlgorithm, // Keep for backward compatibility
-  selectedVariant, // Keep for backward compatibility
+  selectedAlgorithm,
+  selectedVariant,
   setPaths,
   startFireSpreadFn,
-  showNotification, // Renamed from showDialog
-  selectedAlgorithms = [], // New parameter for multiple algorithms
-  gasSpreadMap = null // Add gas spread map parameter
+  showNotification,
+  selectedAlgorithms = [],
+  gasSpreadMap = null
 ) => {
   const hasFireCells = grid.some(row => row.some(cell => cell === 4));
 
@@ -538,6 +801,22 @@ export const runSimulation = async (
   }
 
   try {
+    // Step 1: Get LED starting positions from backend
+    let ledClusters = [];
+    try {
+      ledClusters = await getLedStartingPositions(grid);
+      console.log('🎯 Step 1 - LED clusters fetched:', ledClusters);
+      
+      if (ledClusters.length === 0) {
+        showNotification('Warning: No LED clusters found. Please place LEDs in groups of 4.', 'warning');
+        return;
+      }
+    } catch (error) {
+      console.warn('⚠️ Failed to get LED clusters:', error.message);
+      showNotification('Error: Could not determine LED positions', 'error');
+      return;
+    }
+
     // Create combined grid with gas spread information while preserving LEDs
     const exportGrid = gasSpreadMap 
       ? grid.map((row, i) =>
@@ -570,15 +849,10 @@ export const runSimulation = async (
       ? selectedAlgorithms 
       : [{ algorithm: selectedAlgorithm, variant: selectedVariant }];
 
-    console.log(`Running ${algorithmsToRun.length} algorithm(s)...`);
-    console.log('🚀 Selected algorithms:', algorithmsToRun.map(a => `${a.algorithm} - ${a.variant}`).join(', '));
+    console.log(`🚀 Step 2 - Running ${algorithmsToRun.length} algorithm(s)...`);
+    console.log('Selected algorithms:', algorithmsToRun.map(a => `${a.algorithm} - ${a.variant}`).join(', '));
     
-    if (gasSpreadMap) {
-      console.log('🌫️ Using gas spread map for path calculation');
-      console.log('🔧 Export grid with preserved LEDs and gas spread:', exportGrid);
-    }
-    
-    // Make parallel requests for all algorithms
+    // Step 2: Make parallel requests for all algorithms
     const requestPromises = algorithmsToRun.map(async ({ algorithm, variant }) => {
       const routeUrl = algorithmRoutes[algorithm][variant];
       console.log(`📍 API REQUEST: ${algorithm} - ${variant} => ${routeUrl}`);
@@ -606,15 +880,14 @@ export const runSimulation = async (
 
     // Wait for all requests to complete
     const results = await Promise.all(requestPromises);
-    console.log('All simulation results:', results);
+    console.log('Step 2 complete - All simulation results received');
 
-    // Process and select the shortest path for each LED position
+    // Step 3: Pick the best path among all algorithms for each LED cluster
     let allPaths = [];
     let successCount = 0;
 
-    // Group paths by LED index (assuming each LED gets paths from different algorithms)
-    const pathsByLedIndex = {};
-    let currentLedIndex = 0;
+    // Group paths by LED cluster index (each cluster gets paths from different algorithms)
+    const pathsByClusterIndex = {};
 
     results.forEach(({ algorithm, variant, result }) => {
       if (result.result && Array.isArray(result.result)) {
@@ -624,17 +897,20 @@ export const runSimulation = async (
         if (algorithmPaths.length > 0) {
           successCount++;
           
-          // Group paths by their index (corresponding to LED positions)
+          // Group paths by their index (corresponding to LED cluster positions)
           algorithmPaths.forEach((pathData, index) => {
-            if (!pathsByLedIndex[index]) {
-              pathsByLedIndex[index] = [];
+            if (index < ledClusters.length) { // Only consider paths that have corresponding LED clusters
+              if (!pathsByClusterIndex[index]) {
+                pathsByClusterIndex[index] = [];
+              }
+              pathsByClusterIndex[index].push({
+                algorithm,
+                variant,
+                path: pathData.path,
+                length: pathData.length,
+                clusterInfo: ledClusters[index]
+              });
             }
-            pathsByLedIndex[index].push({
-              algorithm,
-              variant,
-              path: pathData.path,
-              length: pathData.length
-            });
           });
           
           console.log(`🔹 ${algorithm} - ${variant}: Found ${algorithmPaths.length} path(s)`);
@@ -644,16 +920,18 @@ export const runSimulation = async (
       }
     });
 
-    // Select the shortest path for each LED position
-    Object.keys(pathsByLedIndex).forEach(ledIndex => {
-      const pathsForThisLed = pathsByLedIndex[ledIndex];
+    // Step 3: Select the shortest path for each LED cluster
+    console.log('🎯 Step 3 - Selecting best paths for each LED cluster...');
+    Object.keys(pathsByClusterIndex).forEach(clusterIndex => {
+      const pathsForThisCluster = pathsByClusterIndex[clusterIndex];
       
       // Find the path with minimum length
-      const shortestPath = pathsForThisLed.reduce((shortest, current) => {
+      const shortestPath = pathsForThisCluster.reduce((shortest, current) => {
         return current.length < shortest.length ? current : shortest;
       });
       
-      console.log(`🎯 LED ${ledIndex}: Selected ${shortestPath.algorithm}-${shortestPath.variant} (length: ${shortestPath.length})`);
+      const clusterInfo = ledClusters[clusterIndex];
+      console.log(`🎯 Cluster ${clusterIndex} (${clusterInfo[0]}): Selected ${shortestPath.algorithm}-${shortestPath.variant} (length: ${shortestPath.length})`);
       allPaths.push(shortestPath.path);
     });
 
@@ -668,7 +946,19 @@ export const runSimulation = async (
         `Simulation completed! ${successCount}/${algorithmsToRun.length} algorithms found paths. Selected ${totalPaths} shortest paths.`, 
         'success'
       );
-      startFireSpreadFn(); // Start fire spread after finding paths
+      
+      // Step 4: Calculate LED lighting for each corresponding cluster and display colors
+      console.log('🔆 Step 4 - Calculating LED colors for each cluster...');
+      if (allPaths.length > 0) {
+        try {
+          await controlLedColors(grid, allPaths, ledClusters);
+          console.log('🔆 LED colors set based on optimal paths and clusters');
+        } catch (error) {
+          console.warn('⚠️ Failed to set LED colors:', error.message);
+        }
+      }
+      
+      startFireSpreadFn(); // Start fire spread after finding paths and setting LEDs
     }
   } catch (error) {
     console.error('Error running simulation:', error);

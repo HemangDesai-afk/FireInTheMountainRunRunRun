@@ -72,22 +72,34 @@ def run_astar(grid, start=[0, 0]):
         "length": len(path) - 1
     }
 
-def run_astar_safest(data):
+def run_astar_safest(grid, start=[0, 0]):
     """
     Implementation of safest path A* algorithm
     """
-    # Extract grid, start position, and heatmap from data
-    grid = data.get('grid')
-    start = tuple(data.get('start', [0, 0]))  # Default to [0, 0] if not provided
-    heatmap = data.get('heatmap')
+    # Ensure start is a tuple
+    start = tuple(start) if not isinstance(start, tuple) else start
     
     if not grid:
         return {"error": "Grid data is required"}
     
-    # If no heatmap is provided, create a default one
-    if not heatmap:
-        heatmap = [[0.1 for _ in range(len(grid[0]))] for _ in range(len(grid))]
+    # Create a danger heatmap based on fire and gas spread
+    rows, cols = len(grid), len(grid[0])
+    heatmap = [[0.1 for _ in range(cols)] for _ in range(rows)]
     
+    # Assign danger levels based on cell types
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == 4:  # Fire
+                heatmap[r][c] = 1.0
+            elif grid[r][c] == 7:  # High gas concentration
+                heatmap[r][c] = 0.8
+            elif grid[r][c] == 8:  # Medium gas concentration
+                heatmap[r][c] = 0.6
+            elif grid[r][c] == 9:  # Low gas concentration
+                heatmap[r][c] = 0.4
+            elif grid[r][c] == 1:  # Wall
+                heatmap[r][c] = float('inf')
+
     # A* algorithm implementation with danger consideration
     # Directions: up, down, left, right
     DIRS = [(-1, 0), (1, 0), (0, -1), (0, 1)]
@@ -258,7 +270,7 @@ def run_aco(grid, start=[0, 0], heatmap=None, n_ants=20, n_iterations=50, alpha=
             path_convergence[path_tuple] = path_convergence.get(path_tuple, 0) + 1
         
         # Early exit if many ants converge on the same path
-        if path_convergence and max(pat=h_convergence.values()) > n_ants * 0.8:
+        if path_convergence and max(path_convergence.values()) > n_ants * 0.8:
             break
 
         # Update pheromone levels
@@ -505,31 +517,39 @@ def run_gbfs(grid, start=[0, 0]):
     }
     
 
-def run_gbfs_safest(data):
+def run_gbfs_safest(grid, start=[0, 0]):
     """
     Implementation of safest path Greedy Best-First Search algorithm
     """
-    grid = data.get('grid')
-    start = tuple(data.get('start', [0, 0]))
-    heatmap = data.get('heatmap')
+    # Ensure start is a tuple
+    start = tuple(start) if not isinstance(start, tuple) else start
+    
     if not grid:
         return {"error": "Grid data is required"}
-    if not heatmap:
-        heatmap = [[0.1 for _ in range(len(grid[0]))] for _ in range(len(grid))]
+    
+    # Create a simple heatmap
+    heatmap = [[0.1 for _ in range(len(grid[0]))] for _ in range(len(grid))]
+    
     DIRS = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+    
     def heuristic(a, b):
         return abs(a[0] - b[0]) + abs(a[1] - b[1])
+    
     rows, cols = len(grid), len(grid[0])
     exits = [(r, c) for r in range(rows) for c in range(cols) if grid[r][c] == 2]
+    
     if not exits:
         return {"error": "No fire exits found in the grid"}
+    
     def is_valid(r, c):
         # Treat 1, 3, 4, 7, 8, 9 as obstacles
         return 0 <= r < rows and 0 <= c < cols and grid[r][c] not in (1, 3, 4, 7, 8, 9)
+    
     open_set = []
     heapq.heappush(open_set, (heuristic(start, exits[0]), start, [start]))
     visited = set()
     path = None
+    
     while open_set:
         h, current, current_path = heapq.heappop(open_set)
         if current in visited:
@@ -543,8 +563,10 @@ def run_gbfs_safest(data):
             neighbor = (nr, nc)
             if is_valid(nr, nc) and neighbor not in visited:
                 heapq.heappush(open_set, (heuristic(neighbor, exits[0]), neighbor, current_path + [neighbor]))
+    
     if path is None:
         return {"error": "No path found to any fire exit"}
+    
     formatted_path = [list(point) for point in path]
     return {
         "path": formatted_path,

@@ -159,48 +159,150 @@ const FloorPlanDesigner = () => {
       for (const path of paths) {
         for (const [row, col] of path) {
           if (grid[row][col] === 4 || [7, 8, 9].includes(gasSpreadMap[row][col])) { // Fire or gas collision
-            setFireCollisionNotification(true);
-            showNotification(
-              'Fire or gas detected on a path! Recalculating automatically...',
-              'warning'
-            );
-            handleTogglePause(); // Pause the simulation
             
-            // Get the updated gas spread map from spreadFire function
-            console.log("Automatically recalculating paths after collision...");
-            console.table(grid);
-            
-            const { spreadMap: newSpreadMap } = spreadFire(
-              grid,
-              gasSpreadMap,
-              paths,
-              algorithmRoutes,
-              selectedAlgorithms,
-              setPaths
+            // Check if any selected algorithms are NOT 'Plain' before showing notification
+            const hasNonPlainAlgorithms = selectedAlgorithms.some(algo => 
+              algo.variant && algo.variant.toLowerCase() !== 'plain'
             );
             
-            // Automatically recalculate paths with the new spread map
-            await runSimulationUtil(
-              grid,
-              algorithmRoutes,
-              selectedAlgorithm,
-              selectedVariant,
-              setPaths,
-              () => {}, // Don't start fire spread as we'll resume it
-              showNotification,
-              selectedAlgorithms,
-              newSpreadMap // Pass the new spread map
-            );
-            
-            setFireCollisionNotification(false);
-            
-            // Resume the simulation after a short delay
-            setTimeout(() => {
-              if (isPaused) {
-                handleTogglePause(); // Resume the simulation
-                showNotification('Paths recalculated and simulation resumed', 'success');
+            if (hasNonPlainAlgorithms) {
+              setFireCollisionNotification(true);
+              showNotification(
+                'Fire or gas detected on a path! Recalculating automatically...',
+                'warning'
+              );
+              handleTogglePause(); // Pause the simulation
+              
+              // Get the updated gas spread map from spreadFire function
+              console.log("Automatically recalculating paths after collision...");
+              console.table(grid);
+              
+              const { spreadMap: newSpreadMap } = spreadFire(
+                grid,
+                gasSpreadMap,
+                paths,
+                algorithmRoutes,
+                selectedAlgorithms,
+                setPaths
+              );
+              
+              console.log('🔄 Non-plain algorithms detected - proceeding with collision-based path recalculation');
+              
+              // Automatically recalculate paths with the new spread map using same logic as SimulationUtils
+              try {
+                // Create combined grid with gas spread information while preserving LEDs
+                const exportGrid = grid.map((row, i) =>
+                  row.map((cell, j) => {
+                    // First, check if this is an LED from the original canvas grid
+                    if (typeof cell === 'object' && cell.type === 3) {
+                      return { type: cell.type, label: cell.label }; // Preserve LED
+                    }
+                    
+                    // Then check if there's gas spread at this position
+                    if (newSpreadMap[i] && newSpreadMap[i][j] && newSpreadMap[i][j] > 0 && newSpreadMap[i][j] !== 4) {
+                      return newSpreadMap[i][j]; // Use gas spread level
+                    }
+                    
+                    // Otherwise, use the original cell value
+                    return cell;
+                  })
+                );
+
+                // Make parallel requests for all algorithms
+                const requestPromises = selectedAlgorithms.map(async ({ algorithm, variant }) => {
+                  const routeUrl = algorithmRoutes[algorithm][variant];
+                  console.log(`📍 COLLISION RECALCULATION REQUEST: ${algorithm} - ${variant} => ${routeUrl}`);
+                  
+                  const response = await fetch(routeUrl, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(exportGrid),
+                  });
+
+                  if (!response.ok) {
+                    throw new Error(`Failed to recalculate ${algorithm} - ${variant} paths`);
+                  }
+
+                  const result = await response.json();
+                  console.log(`✅ Collision recalculation response received from: ${routeUrl}`);
+                  return {
+                    algorithm,
+                    variant,
+                    result
+                  };
+                });
+
+                const results = await Promise.all(requestPromises);
+                
+                // Process and select the shortest path for each LED position (same logic as SimulationUtils)
+                const pathsByLedIndex = {};
+                let allPaths = [];
+
+                results.forEach(({ algorithm, variant, result }) => {
+                  if (result.result && Array.isArray(result.result)) {
+                    const algorithmPaths = result.result
+                      .filter(item => item && Array.isArray(item.path) && typeof item.length === 'number');
+                    
+                    if (algorithmPaths.length > 0) {
+                      // Group paths by their index (corresponding to LED positions)
+                      algorithmPaths.forEach((pathData, index) => {
+                        if (!pathsByLedIndex[index]) {
+                          pathsByLedIndex[index] = [];
+                        }
+                        pathsByLedIndex[index].push({
+                          algorithm,
+                          variant,
+                          path: pathData.path,
+                          length: pathData.length
+                        });
+                      });
+                      
+                      console.log(`🔹 ${algorithm} - ${variant}: Collision recalculated ${algorithmPaths.length} path(s)`);
+                    }
+                  }
+                });
+
+                // Select the shortest path for each LED position
+                Object.keys(pathsByLedIndex).forEach(ledIndex => {
+                  const pathsForThisLed = pathsByLedIndex[ledIndex];
+                  
+                  // Find the path with minimum length
+                  const shortestPath = pathsForThisLed.reduce((shortest, current) => {
+                    return current.length < shortest.length ? current : shortest;
+                  });
+                  
+                  console.log(`🎯 Collision LED ${ledIndex}: Selected ${shortestPath.algorithm}-${shortestPath.variant} (length: ${shortestPath.length})`);
+                  allPaths.push(shortestPath.path);
+                });
+
+                if (allPaths.length > 0) {
+                  setPaths(allPaths);
+                  showNotification(`Paths recalculated! Selected ${allPaths.length} shortest paths.`, 'success');
+                } else {
+                  console.log('⚠️ No alternative paths found during collision recalculation');
+                  showNotification('No alternative paths found during recalculation', 'warning');
+                }
+                
+              } catch (error) {
+                console.error('❌ Error during collision-based path recalculation:', error);
+                showNotification(`Recalculation error: ${error.message}`, 'error');
               }
-            }, 1000);
+              
+              setFireCollisionNotification(false);
+              
+              // Resume the simulation after a short delay
+              setTimeout(() => {
+                if (isPaused) {
+                  handleTogglePause(); // Resume the simulation
+                  showNotification('Simulation resumed after collision handling', 'success');
+                }
+              }, 1000);
+            } else {
+              console.log('🚫 Only plain algorithms selected - collision detected but no recalculation needed');
+              // For plain algorithms, just continue the simulation without showing notification
+            }
             
             return;
           }
@@ -211,7 +313,7 @@ const FloorPlanDesigner = () => {
     if (paths.length > 0 && grid.length > 0) {
       checkCollision();
     }
-  }, [grid, paths, gasSpreadMap]);
+  }, [grid, paths, gasSpreadMap, selectedAlgorithms, algorithmRoutes, isPaused]);
 
   const handleMouseDown = (e, stage) => {
     const pointerPos = stage.getPointerPosition();
@@ -333,7 +435,10 @@ const FloorPlanDesigner = () => {
       paths,
       algorithmRoutes,
       selectedAlgorithms,
-      setPaths
+      setPaths,
+      handleTogglePause, // Pass pause function
+      handleTogglePause, // Pass resume function (same as toggle)
+      setFireSpreadInterval // Pass interval setter
     );
     setIsPaused(false);
   };
@@ -365,7 +470,10 @@ const FloorPlanDesigner = () => {
         paths,
         algorithmRoutes,
         selectedAlgorithms,
-        setPaths
+        setPaths,
+        () => setIsPaused(true), // Pass pause function
+        () => setIsPaused(false), // Pass resume function
+        setFireSpreadInterval // Pass interval setter
       );
       setIsPaused(false);
     } else {
@@ -402,7 +510,7 @@ const FloorPlanDesigner = () => {
   };
 
   const recalculatePaths = async () => {
-    console.log("Recalculating paths...");
+    console.log("Manual recalculation triggered...");
 
     // Get the updated gas spread map before recalculating
     const { spreadMap: newSpreadMap } = spreadFire(
@@ -414,6 +522,7 @@ const FloorPlanDesigner = () => {
       setPaths
     );
 
+    // Use the same logic as the main runSimulation function
     await runSimulationUtil(
       grid,
       algorithmRoutes,
@@ -423,7 +532,7 @@ const FloorPlanDesigner = () => {
       handleStartFireSpread,
       showNotification,
       selectedAlgorithms,
-      newSpreadMap
+      newSpreadMap // Pass the new spread map
     );
     setFireCollisionNotification(false);
   };

@@ -108,12 +108,63 @@ const requestPathRecalculation = async (grid, gasSpreadMap, algorithmRoutes, sel
 };
 
 /**
+ * Detects if smoke has hit a smoke sensor
+ */
+const detectSmokeHitsSensor = (grid, gasSpreadMap) => {
+  for (let i = 0; i < grid.length; i++) {
+    for (let j = 0; j < grid[i].length; j++) {
+      // Check if there's a smoke sensor (15) and gas spread at the same position
+      if (grid[i][j] === 15 && gasSpreadMap[i] && gasSpreadMap[i][j] && 
+          [7, 8, 9].includes(gasSpreadMap[i][j])) {
+        return { row: i, col: j, gasLevel: gasSpreadMap[i][j] };
+      }
+    }
+  }
+  return null;
+};
+
+/**
  * Calculates and updates the gas spread map around fire cells
  */
-export const spreadFire = (grid, gasSpreadMap, paths = [], algorithmRoutes = {}, selectedAlgorithms = [], setPaths = null) => {
+export const spreadFire = (
+  grid, 
+  gasSpreadMap, 
+  paths = [], 
+  algorithmRoutes = {}, 
+  selectedAlgorithms = [], 
+  setPaths = null,
+  pauseSimulation = null,
+  resumeSimulation = null,
+  setFireSpreadInterval = null
+) => {
   const newSpreadMap = gasSpreadMap.map(row => [...row]);
   const newGrid = grid.map(row => [...row]);
   const directions = [[-1, 0], [1, 0], [0, -1], [0, 1]]; // Up, down, left, right
+  
+  // Check if smoke hits a smoke sensor before processing spread
+  const sensorHit = detectSmokeHitsSensor(grid, gasSpreadMap);
+  if (sensorHit) {
+    console.log(`🚨 Smoke detected by sensor at position (${sensorHit.row}, ${sensorHit.col})!`);
+    console.log('⏸️ Pausing simulation for 5 seconds...');
+    
+    // Pause the simulation
+    if (pauseSimulation) {
+      pauseSimulation();
+      
+      // Resume after 5 seconds with slower spread
+      setTimeout(() => {
+        console.log('▶️ Resuming simulation with slower smoke spread...');
+        
+        // Slow down the fire spread interval (make it 2x slower)
+        if (setFireSpreadInterval) {
+          setFireSpreadInterval(prevInterval => prevInterval * 2);
+        }
+        
+        resumeSimulation();
+        
+      }, 5000);
+    }
+  }
   
   // Step 1: Identify all fire cells (these stay constant)
   const fireCells = [];
@@ -242,20 +293,31 @@ export const spreadFire = (grid, gasSpreadMap, paths = [], algorithmRoutes = {},
     console.log('🚨 Gas spread detected overlapping with evacuation paths!');
     console.log('📊 New spread map requiring recalculation:', newSpreadMap);
     
-    // Trigger path recalculation asynchronously
-    if (setPaths && algorithmRoutes && Object.keys(algorithmRoutes).length > 0) {
-      requestPathRecalculation(grid, newSpreadMap, algorithmRoutes, selectedAlgorithms)
-        .then(newPaths => {
-          if (newPaths && newPaths.length > 0) {
-            console.log('✅ Paths successfully recalculated:', newPaths.length, 'new paths found');
-            setPaths(newPaths);
-          } else {
-            console.log('⚠️ No alternative paths found during recalculation');
-          }
-        })
-        .catch(error => {
-          console.error('❌ Failed to recalculate paths:', error);
-        });
+    // Check if any selected algorithms are NOT 'Plain' before recalculating
+    const hasNonPlainAlgorithms = selectedAlgorithms.some(algo => 
+      algo.variant && algo.variant.toLowerCase() !== 'plain'
+    );
+    
+    if (hasNonPlainAlgorithms) {
+      console.log('🔄 Non-plain algorithms detected - proceeding with path recalculation');
+      
+      // Trigger path recalculation asynchronously
+      if (setPaths && algorithmRoutes && Object.keys(algorithmRoutes).length > 0) {
+        requestPathRecalculation(grid, newSpreadMap, algorithmRoutes, selectedAlgorithms)
+          .then(newPaths => {
+            if (newPaths && newPaths.length > 0) {
+              console.log('✅ Paths successfully recalculated:', newPaths.length, 'new paths found');
+              setPaths(newPaths);
+            } else {
+              console.log('⚠️ No alternative paths found during recalculation');
+            }
+          })
+          .catch(error => {
+            console.error('❌ Failed to recalculate paths:', error);
+          });
+      }
+    } else {
+      console.log('🚫 Only plain algorithms selected - skipping path recalculation');
     }
   }
   
@@ -276,7 +338,10 @@ export const startFireSpread = (
   paths = [],
   algorithmRoutes = {},
   selectedAlgorithms = [],
-  setPaths = null
+  setPaths = null,
+  pauseSimulation = null,
+  resumeSimulation = null,
+  setFireSpreadInterval = null
 ) => {
   // Store the original grid for reset functionality
   if (!originalGrid) {
@@ -308,7 +373,10 @@ export const startFireSpread = (
         paths, 
         algorithmRoutes, 
         selectedAlgorithms, 
-        setPaths
+        setPaths,
+        pauseSimulation,
+        resumeSimulation,
+        setFireSpreadInterval
       );
       
       // Update the working grid reference if fire has spread
@@ -353,7 +421,10 @@ export const resumeFireSpread = (
   paths = [],
   algorithmRoutes = {},
   selectedAlgorithms = [],
-  setPaths = null
+  setPaths = null,
+  pauseSimulation = null,
+  resumeSimulation = null,
+  setFireSpreadInterval = null
 ) => {
   // Clear any existing interval first
   if (intervalIdRef.current) {
@@ -377,7 +448,10 @@ export const resumeFireSpread = (
         paths, 
         algorithmRoutes, 
         selectedAlgorithms, 
-        setPaths
+        setPaths,
+        pauseSimulation,
+        resumeSimulation,
+        setFireSpreadInterval
       );
       
       // Update our working copy if fire spread
@@ -534,21 +608,35 @@ export const runSimulation = async (
     const results = await Promise.all(requestPromises);
     console.log('All simulation results:', results);
 
-    // Process and combine all paths
+    // Process and select the shortest path for each LED position
     let allPaths = [];
     let successCount = 0;
-    let totalPaths = 0;
+
+    // Group paths by LED index (assuming each LED gets paths from different algorithms)
+    const pathsByLedIndex = {};
+    let currentLedIndex = 0;
 
     results.forEach(({ algorithm, variant, result }) => {
       if (result.result && Array.isArray(result.result)) {
         const algorithmPaths = result.result
-          .filter(item => item && Array.isArray(item.path))
-          .map(item => item.path);
+          .filter(item => item && Array.isArray(item.path) && typeof item.length === 'number');
         
         if (algorithmPaths.length > 0) {
-          allPaths = [...allPaths, ...algorithmPaths];
           successCount++;
-          totalPaths += algorithmPaths.length;
+          
+          // Group paths by their index (corresponding to LED positions)
+          algorithmPaths.forEach((pathData, index) => {
+            if (!pathsByLedIndex[index]) {
+              pathsByLedIndex[index] = [];
+            }
+            pathsByLedIndex[index].push({
+              algorithm,
+              variant,
+              path: pathData.path,
+              length: pathData.length
+            });
+          });
+          
           console.log(`🔹 ${algorithm} - ${variant}: Found ${algorithmPaths.length} path(s)`);
         } else {
           console.log(`❌ ${algorithm} - ${variant}: No valid paths found`);
@@ -556,13 +644,28 @@ export const runSimulation = async (
       }
     });
 
+    // Select the shortest path for each LED position
+    Object.keys(pathsByLedIndex).forEach(ledIndex => {
+      const pathsForThisLed = pathsByLedIndex[ledIndex];
+      
+      // Find the path with minimum length
+      const shortestPath = pathsForThisLed.reduce((shortest, current) => {
+        return current.length < shortest.length ? current : shortest;
+      });
+      
+      console.log(`🎯 LED ${ledIndex}: Selected ${shortestPath.algorithm}-${shortestPath.variant} (length: ${shortestPath.length})`);
+      allPaths.push(shortestPath.path);
+    });
+
+    const totalPaths = allPaths.length;
+
     setPaths(allPaths);
 
     if (allPaths.length === 0) {
       showNotification('No valid paths found in any of the simulations.', 'error');
     } else {
       showNotification(
-        `Simulation completed! ${successCount}/${algorithmsToRun.length} algorithms found paths. Total paths: ${totalPaths}`, 
+        `Simulation completed! ${successCount}/${algorithmsToRun.length} algorithms found paths. Selected ${totalPaths} shortest paths.`, 
         'success'
       );
       startFireSpreadFn(); // Start fire spread after finding paths

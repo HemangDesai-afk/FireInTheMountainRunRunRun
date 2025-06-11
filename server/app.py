@@ -98,104 +98,57 @@ async def astar_route(request: Request, subroute: str):
             status_code=400,
             content={"message": "Invalid subroute. Use 'plain', 'safest', or 'modified'."}
         )
-    if subroute == "plain":
-        try:
-            data = await request.json()
-            copy_data = copy.deepcopy(data)
     
-            start_positions = find_led_clusters(data)
+    try:
+        data = await request.json()
+        copy_data = copy.deepcopy(data)
+ 
+        start_positions = find_led_clusters(data)
 
-            if not data:
-                raise HTTPException(status_code=400, detail="No JSON data provided")
-            data = clean_json_data(data)
-            # Get starting positions from LED clusters
-            #print("Starting positions:", start_positions)
-            # Run A* algorithm with starting positions
+        if not data:
+            raise HTTPException(status_code=400, detail="No JSON data provided")
+        data = clean_json_data(data)
+        # Get starting positions from LED clusters
+        print("Starting positions:", start_positions)
+        
+        # Run A* algorithm with starting positions based on subroute
+        if subroute == "plain":
             result = [run_astar(data, i[1]) for i in start_positions]
-            #print("A* result:", result)
-            
-            green_leds = find_led_colours(copy_data, result[0]['path'])
-
-            print("Checkpoint")
-            # Get Arduino interface
-            arduino = get_arduino_interface()
-
-            # Initialize Arduino if not connected
-            if not arduino or not arduino.connected:
-                arduino_port = '/dev/ttyUSB0'  # Default port
-                connected = await initialize_arduino(arduino_port)
-                if connected:
-                    arduino = get_arduino_interface()
-                    print(f"Arduino connected on {arduino_port}")
-                else:
-                    print(f"Warning: Failed to connect to Arduino on {arduino_port}")
-
-            # Send green LEDs to Arduino if connected
-            if arduino and arduino.connected:
-                arduino.control_leds_from_list(green_leds)
-                print(f"Sent {len(green_leds)} LEDs to Arduino")
-
-            return {"result": result, "green_leds": green_leds}
-        except Exception as e:
-            print("Error:", e)
-            raise HTTPException(status_code=400, detail=e)
-    elif subroute == "safest":
-        print("Running safest A* route")
-        try:
-            data = await request.json()
-            copy_data = copy.deepcopy(data)
-
-            # Replace all 7, 8, 9 in data with 1
-            for row in data:
-                for i in range(len(row)):
-                    if row[i] in [7, 8, 9]:
-                        row[i] = 1
-
-            print(data)
-            start_positions = find_led_clusters(data)
-
-            if not data:
-                raise HTTPException(status_code=400, detail="No JSON data provided")
-            data = clean_json_data(data)
-            # Get starting positions from LED clusters
-            #print("Starting positions:", start_positions)
-            # Run A* algorithm with starting positions
+        elif subroute == "safest":
+            result = [run_astar_safest(data, i[1]) for i in start_positions]
+        else:  # modified
             result = [run_astar(data, i[1]) for i in start_positions]
-            #print("A* result:", result)
-            
-            green_leds = find_led_colours(copy_data, result[0]['path'])
+        
+        green_leds = find_led_colours(copy_data, result[0]['path']) if result and result[0] else []
 
-            print("Checkpoint")
-            # Get Arduino interface
-            arduino = get_arduino_interface()
+        print("Checkpoint")
+        # Get Arduino interface
+        arduino = get_arduino_interface()
 
-            # Initialize Arduino if not connected
-            if not arduino or not arduino.connected:
-                arduino_port = '/dev/ttyUSB0'  # Default port
-                connected = await initialize_arduino(arduino_port)
-                if connected:
-                    arduino = get_arduino_interface()
-                    print(f"Arduino connected on {arduino_port}")
-                else:
-                    print(f"Warning: Failed to connect to Arduino on {arduino_port}")
+        # Initialize Arduino if not connected
+        if not arduino or not arduino.connected:
+            arduino_port = '/dev/ttyUSB0'  # Default port
+            connected = await initialize_arduino(arduino_port)
+            if connected:
+                arduino = get_arduino_interface()
+                print(f"Arduino connected on {arduino_port}")
+            else:
+                print(f"Warning: Failed to connect to Arduino on {arduino_port}")
 
-            # Send green LEDs to Arduino if connected
-            if arduino and arduino.connected:
-                arduino.control_leds_from_list(green_leds)
-                print(f"Sent {len(green_leds)} LEDs to Arduino")
+        # Send green LEDs to Arduino if connected
+        if arduino and arduino.connected and green_leds:
+            arduino.control_leds_from_list(green_leds)
+            print(f"Sent {len(green_leds)} LEDs to Arduino")
 
-            return {"result": result, "green_leds": green_leds}
-        except Exception as e:
-            print("Error:", e)
-            raise HTTPException(status_code=400, detail=e)
-    else:
-        pass
-    
+        return {"result": result, "green_leds": green_leds}
+    except Exception as e:
+        print("Error:", str(e))
+        raise HTTPException(status_code=400, detail=str(e))
 
 @app.post('/dijkstra/{subroute}')
-async def astar_safest_route(request: Request, subroute: str):
+async def dijkstra_route(request: Request, subroute: str):
     """
-    Route for A* algorithm pathfinding
+    Route for Dijkstra algorithm pathfinding
     """
     if subroute not in ["plain", "safest", "modified"]:
         return JSONResponse(
@@ -209,32 +162,35 @@ async def astar_safest_route(request: Request, subroute: str):
         if not data:
             raise HTTPException(status_code=400, detail="No JSON data provided")
         data = clean_json_data(data)
-        # Get starting positions from LED clusters
         print("Starting positions:", start_positions)
     except Exception as e:
         print("Error:", str(e))
-        raise HTTPException(status_code=400, detail = str(e))
+        raise HTTPException(status_code=400, detail=str(e))
     
     if subroute == "plain":
         try:            
-            # Run A* algorithm with starting positions
             result = [run_astar(data, i[1]) for i in start_positions]
-            print("A* result:", result)
+            print("Dijkstra plain result:", result)
             return {"result": result}
         except Exception as e:
             print("Error:", str(e))
             raise HTTPException(status_code=400, detail=str(e))
     elif subroute == "safest":
         try:            
-            # Run A* algorithm with starting positions
             result = [run_astar_safest(data, i[1]) for i in start_positions]
-            print("A* result:", result)
+            print("Dijkstra safest result:", result)
             return {"result": result}
         except Exception as e:
             print("Error:", str(e))
             raise HTTPException(status_code=400, detail=str(e))
-    else:
-        pass
+    else:  # modified
+        try:            
+            result = [run_astar(data, i[1]) for i in start_positions]
+            print("Dijkstra modified result:", result)
+            return {"result": result}
+        except Exception as e:
+            print("Error:", str(e))
+            raise HTTPException(status_code=400, detail=str(e))
 
 @app.post('/aco/{subroute}')
 async def aco_route(request: Request, subroute: str):
@@ -249,74 +205,78 @@ async def aco_route(request: Request, subroute: str):
         
     try:
         data = await request.json()
-        print()
-        print(data)
-        print()
         start_positions = find_led_clusters(data)
         if not data:
             raise HTTPException(status_code=400, detail="No JSON data provided")
         data = clean_json_data(data)
-        # Get starting positions from LED clusters
         print("Starting positions:", start_positions)
     except Exception as e:
         print("Error:", str(e))
-        raise HTTPException(status_code=400, detail = (e))
+        raise HTTPException(status_code=400, detail=str(e))
     
     if subroute == "plain":
         try:
-            print("\n\n\nPlain: \n\n")
-            # Run ACO algorithm with starting positions
             result = [run_aco(data, i[1]) for i in start_positions]
             print("ACO result:", result)
             return {"result": result}
         except Exception as e:
-            raise HTTPException(status_code=400, detail=(e))
+            print("Error:", str(e))
+            raise HTTPException(status_code=400, detail=str(e))
     
     elif subroute == "safest":
         try:
-            # Run ACO algorithm with starting positions
             result = [run_aco_safest(data, i[1]) for i in start_positions]
-            print("ACO result:", result)
+            print("ACO safest result:", result)
             return {"result": result}
         except Exception as e:
-            raise HTTPException(status_code=400, detail=(e))
+            print("Error:", str(e))
+            raise HTTPException(status_code=400, detail=str(e))
     
-    else:
+    else:  # modified
         try:
             heatmap = compute_fire_heatmap(data)
             result = [run_aco(data, i[1], heatmap=heatmap) for i in start_positions]
+            print("ACO modified result:", result)
+            return {"result": result}
         except Exception as e:
-            raise HTTPException(status_code=400, detail=(e))
+            print("Error:", str(e))
+            raise HTTPException(status_code=400, detail=str(e))
 
 @app.post('/gbfs/{subroute}')
 async def gbfs_route(request: Request, subroute: str):
     """
     Route for Greedy Best-First Search algorithm
     """
-    if subroute not in ["plain"]:
+    if subroute not in ["plain", "safest", "modified"]:
         return JSONResponse(
             status_code=400,
-            content={"message": "Invalid subroute. Use 'plain'."}
+            content={"message": "Invalid subroute. Use 'plain', 'safest', or 'modified'."}
         )
         
     try:
         data = await request.json()
-        data = clean_json_data(data)
+        start_positions = find_led_clusters(data)
         if not data:
             raise HTTPException(status_code=400, detail="No JSON data provided")
-        
-        # Get starting positions from LED clusters
-        start_positions = find_led_clusters(data)
+        data = clean_json_data(data)
+        print("Starting positions:", start_positions)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=e)
+        print("Error:", str(e))
+        raise HTTPException(status_code=400, detail=str(e))
     
     try:        
-        # Run GBFS algorithm with starting positions
-        result = [run_gbfs(data, i[1]) for i in start_positions]
+        if subroute == "plain":
+            result = [run_gbfs(data, i[1]) for i in start_positions]
+        elif subroute == "safest":
+            result = [run_gbfs_safest(data, i[1]) for i in start_positions]
+        else:  # modified
+            result = [run_gbfs(data, i[1]) for i in start_positions]
+            
         print("GBFS result:", result)
         return {"result": result}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=e)
+        print("Error:", str(e))
+        raise HTTPException(status_code=400, detail=str(e))
     
 
 if __name__ == '__main__':

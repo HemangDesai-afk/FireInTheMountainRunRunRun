@@ -134,6 +134,10 @@ const FloorPlanDesigner = () => {
       }
     } else if (tool === 'fire') {
       newGrid[row][col] = newGrid[row][col] === 4 ? 0 : 4;
+    } else if (tool === 'flame') {
+      newGrid[row][col] = newGrid[row][col] === 14 ? 0 : 14;
+    } else if (tool === 'smoke') {
+      newGrid[row][col] = newGrid[row][col] === 15 ? 0 : 15;
     }
 
     setGrid(newGrid);
@@ -325,7 +329,11 @@ const FloorPlanDesigner = () => {
       setGasSpreadMap,
       fireSpreadInterval,
       intervalIdRef,
-      setFireSpreadTimeout
+      setFireSpreadTimeout,
+      paths,
+      algorithmRoutes,
+      selectedAlgorithms,
+      setPaths
     );
     setIsPaused(false);
   };
@@ -353,7 +361,11 @@ const FloorPlanDesigner = () => {
         fireSpreadInterval,
         intervalIdRef,
         setFireSpreadTimeout,
-        timer
+        timer,
+        paths,
+        algorithmRoutes,
+        selectedAlgorithms,
+        setPaths
       );
       setIsPaused(false);
     } else {
@@ -391,10 +403,6 @@ const FloorPlanDesigner = () => {
 
   const recalculatePaths = async () => {
     console.log("Recalculating paths...");
-    console.log("Recalculating paths...");
-    console.log("Recalculating paths...");
-    console.log("Recalculating paths...");
-    console.log("Recalculating paths...");
 
     // Get the updated gas spread map before recalculating
     const { spreadMap: newSpreadMap } = spreadFire(
@@ -415,7 +423,7 @@ const FloorPlanDesigner = () => {
       handleStartFireSpread,
       showNotification,
       selectedAlgorithms,
-      newSpreadMap // Pass the new spread map
+      newSpreadMap
     );
     setFireCollisionNotification(false);
   };

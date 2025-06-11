@@ -112,10 +112,25 @@ const GridCanvas = ({
       return 'blue'; // LED color
     }
 
+    // In the cell rendering logic, add cases for flame and smoke sensors
     switch (value) {
-      case 1: return 'black'; // wall
-      case 2: return 'green'; // exit
-      default: return 'white'; // empty
+      case 1: return 'black'; // Wall - brown
+      case 2: return 'green'; // Exit - green
+      case 4: return '#FF4500'; // Fire - red-orange
+      case 7: return '#800000'; // Gas level 7 - dark maroon
+      case 8: return '#A52A2A'; // Gas level 8 - medium maroon
+      case 9: return '#CD5C5C'; // Gas level 9 - light maroon
+      case 14: return '#4169E1'; // Flame sensor - blue
+      case 15: return '#4169E1'; // Smoke sensor - blue
+      default: return '#FFFFFF'; // Empty - white
+    }
+  };
+
+  const getCellContent = (cellValue) => {
+    switch (cellValue) {
+      case 14: return '🔥'; // Flame sensor emoji
+      case 15: return '💨'; // Smoke sensor emoji
+      default: return null;
     }
   };
 
@@ -148,6 +163,30 @@ const GridCanvas = ({
                   text={cell.label.toString()}
                   fontSize={10}
                   fill="white"
+                />
+              )}
+              {cell === 14 && (
+                <Text
+                  x={x * cellSize + cellSize / 2}
+                  y={y * cellSize + cellSize / 2}
+                  text="🔥"
+                  fontSize={cellSize * 0.6}
+                  fill="white"
+                  align="center"
+                  offsetX={cellSize * 0.3}
+                  offsetY={cellSize * 0.3}
+                />
+              )}
+              {cell === 15 && (
+                <Text
+                  x={x * cellSize + cellSize / 2}
+                  y={y * cellSize + cellSize / 2}
+                  text="💨"
+                  fontSize={cellSize * 0.6}
+                  fill="white"
+                  align="center"
+                  offsetX={cellSize * 0.3}
+                  offsetY={cellSize * 0.3}
                 />
               )}
             </React.Fragment>

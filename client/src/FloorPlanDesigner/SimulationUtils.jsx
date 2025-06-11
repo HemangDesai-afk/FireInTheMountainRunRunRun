@@ -30,18 +30,25 @@ const requestPathRecalculation = async (grid, gasSpreadMap, algorithmRoutes, sel
     console.log('🔄 Requesting path recalculation due to gas-path overlap');
     console.log('📊 Current gas spread map:', gasSpreadMap);
     
-    // Create combined grid with gas spread information
+    // Create combined grid with gas spread information while preserving LEDs
     const combinedGrid = grid.map((row, i) =>
       row.map((cell, j) => {
-        if (gasSpreadMap[i][j] && gasSpreadMap[i][j] > 0 && gasSpreadMap[i][j] !== 4) {
+        // First, check if this is an LED from the original canvas grid
+        if (typeof cell === 'object' && cell.type === 3) {
+          return { type: cell.type, label: cell.label }; // Preserve LED
+        }
+        
+        // Then check if there's gas spread at this position
+        if (gasSpreadMap[i] && gasSpreadMap[i][j] && gasSpreadMap[i][j] > 0 && gasSpreadMap[i][j] !== 4) {
           return gasSpreadMap[i][j]; // Use gas spread level
         }
-        if (typeof cell === 'object' && cell.type === 3) {
-          return { type: cell.type, label: cell.label };
-        }
+        
+        // Otherwise, use the original cell value
         return cell;
       })
     );
+
+    console.log('🔧 Combined grid with preserved LEDs and gas spread:', combinedGrid);
 
     // Use default algorithms if none specified
     const algorithmsToRun = selectedAlgorithms.length > 0 
@@ -453,18 +460,21 @@ export const runSimulation = async (
   }
 
   try {
-    // Create combined grid with gas spread information if gasSpreadMap is provided
+    // Create combined grid with gas spread information while preserving LEDs
     const exportGrid = gasSpreadMap 
       ? grid.map((row, i) =>
           row.map((cell, j) => {
-            // If there's gas spread at this position, use it
+            // First, check if this is an LED from the original canvas grid
+            if (typeof cell === 'object' && cell.type === 3) {
+              return { type: cell.type, label: cell.label }; // Preserve LED
+            }
+            
+            // Then check if there's gas spread at this position
             if (gasSpreadMap[i] && gasSpreadMap[i][j] && gasSpreadMap[i][j] > 0 && gasSpreadMap[i][j] !== 4) {
               return gasSpreadMap[i][j]; // Use gas spread level
             }
-            // Handle LED objects
-            if (typeof cell === 'object' && cell.type === 3) {
-              return { type: cell.type, label: cell.label };
-            }
+            
+            // Otherwise, use the original cell value
             return cell;
           })
         )
@@ -487,6 +497,7 @@ export const runSimulation = async (
     
     if (gasSpreadMap) {
       console.log('🌫️ Using gas spread map for path calculation');
+      console.log('🔧 Export grid with preserved LEDs and gas spread:', exportGrid);
     }
     
     // Make parallel requests for all algorithms

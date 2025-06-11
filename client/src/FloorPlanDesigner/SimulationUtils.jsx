@@ -332,6 +332,7 @@ export const startFireSpread = (
 export const pauseFireSpread = (intervalIdRef) => {
   if (intervalIdRef.current) {
     clearInterval(intervalIdRef.current);
+    intervalIdRef.current = null; // Clear the reference
     return true;
   }
   return false;
@@ -354,41 +355,44 @@ export const resumeFireSpread = (
   selectedAlgorithms = [],
   setPaths = null
 ) => {
-  if (!intervalIdRef.current) {
-    // Create a grid reference that will be updated as fire spreads
-    let currentGrid = grid.map(row => [...row]);
-    
-    // Start new interval with current state
-    const intervalId = setInterval(() => {
-      // Update timer
-      setTimer(prevTimer => prevTimer + 1);
-      
-      // Update gas spread map and grid with overlap detection
-      setGasSpreadMap(currentMap => {
-        const { spreadMap, updatedGrid, hasSpread } = spreadFire(
-          currentGrid, 
-          currentMap, 
-          paths, 
-          algorithmRoutes, 
-          selectedAlgorithms, 
-          setPaths
-        );
-        
-        // Update our working copy if fire spread
-        if (hasSpread) {
-          currentGrid = updatedGrid;
-          setGrid(updatedGrid); // Update React state for grid
-        }
-        
-        return spreadMap;
-      });
-    }, fireSpreadInterval * 1000);
-    
-    intervalIdRef.current = intervalId;
-    setFireSpreadTimeout(intervalId);
-    return intervalId;
+  // Clear any existing interval first
+  if (intervalIdRef.current) {
+    clearInterval(intervalIdRef.current);
+    intervalIdRef.current = null;
   }
-  return null;
+
+  // Create a grid reference that will be updated as fire spreads
+  let currentGrid = grid.map(row => [...row]);
+  
+  // Start new interval with current state
+  const intervalId = setInterval(() => {
+    // Update timer
+    setTimer(prevTimer => prevTimer + 1);
+    
+    // Update gas spread map and grid with overlap detection
+    setGasSpreadMap(currentMap => {
+      const { spreadMap, updatedGrid, hasSpread } = spreadFire(
+        currentGrid, 
+        currentMap, 
+        paths, 
+        algorithmRoutes, 
+        selectedAlgorithms, 
+        setPaths
+      );
+      
+      // Update our working copy if fire spread
+      if (hasSpread) {
+        currentGrid = updatedGrid;
+        setGrid(updatedGrid); // Update React state for grid
+      }
+      
+      return spreadMap;
+    });
+  }, fireSpreadInterval * 1000);
+  
+  intervalIdRef.current = intervalId;
+  setFireSpreadTimeout(intervalId);
+  return intervalId;
 };
 
 /**
